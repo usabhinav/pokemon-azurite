@@ -3885,10 +3885,19 @@ Battle::AbilityEffects::OnEndOfUsingMove.add(:TASTYTREAT,
       if !effect_triggered && Battle::ItemEffects.triggerEndOfRoundHealing(old_target_item.id, user, battle)
         effect_triggered = true
       end
-      if !effect_triggered && Battle::ItemEffects.triggerOnTerrainChange(old_target_item.id, user, battle)
+      if !effect_triggered && Battle::ItemEffects.triggerOnWeatherChange(old_target_item.id, user, battle, :None)
+        effect_triggered = true
+      end
+      if !effect_triggered && Battle::ItemEffects.triggerOnTerrainChange(old_target_item.id, user, battle, :None)
+        effect_triggered = true
+      end
+      if !effect_triggered && Battle::ItemEffects.triggerCopyStatChanges(old_target_item.id, user, battle)
         effect_triggered = true
       end
       if !effect_triggered && Battle::ItemEffects.triggerStatusCure(old_target_item.id, user, battle, true)
+        effect_triggered = true
+      end
+      if !effect_triggered && Battle::ItemEffects.triggerOnTrickRoomStarted(old_target_item.id, user, battle)
         effect_triggered = true
       end
       if !effect_triggered && ItemHandlers.hasCanUseInBattle(old_target_item.id) &&

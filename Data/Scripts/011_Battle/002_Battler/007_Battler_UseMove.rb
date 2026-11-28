@@ -512,7 +512,7 @@ class Battle::Battler
           elsif b.effects[PBEffects::BlackHoleActive] || b.effects[PBEffects::PortalReboundActive]
             magicCoater = b.index
             break
-          elsif b.hasActiveAbility?(:MAGICBOUNCE) && !@battle.moldBreaker &&
+          elsif b.hasActiveAbility?(:MAGICBOUNCE) && !b.beingMoldBroken? &&
                 !b.effects[PBEffects::MagicBounce]
             magicBouncer = b.index
             b.effects[PBEffects::MagicBounce] = true

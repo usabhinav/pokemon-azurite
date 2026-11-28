@@ -168,7 +168,7 @@ class Battle::Move::HealUserByTargetAttackLowerTargetAttack1 < Battle::Move
     #       has Contrary and is at +6" check too for symmetry. This move still
     #       works even if the stat stage cannot be changed due to an ability or
     #       other effect.
-    if !@battle.moldBreaker && target.hasActiveAbility?(:CONTRARY) &&
+    if !target.beingMoldBroken? && target.hasActiveAbility?(:CONTRARY) &&
        target.statStageAtMax?(:ATTACK)
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
       return true
@@ -216,7 +216,7 @@ class Battle::Move::HealUserByTargetSpAtkLowerTargetSpAtk1 < Battle::Move
   def canMagicCoat?; return true; end
 
   def pbFailsAgainstTarget?(user, target, show_message)
-    if !@battle.moldBreaker && target.hasActiveAbility?(:CONTRARY) &&
+    if !target.beingMoldBroken? && target.hasActiveAbility?(:CONTRARY) &&
        target.statStageAtMax?(:SPECIAL_ATTACK)
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
       return true
@@ -720,19 +720,17 @@ class Battle::Move::UserLosesHalfOfTotalHPExplosive < Battle::Move
   def worksWithNoTargets?; return true; end
 
   def pbMoveFailed?(user, targets)
-    if !@battle.moldBreaker
-      bearer = @battle.pbCheckGlobalAbility(:DAMP)
-      if bearer
-        @battle.pbShowAbilitySplash(bearer)
-        if Battle::Scene::USE_ABILITY_SPLASH
-          @battle.pbDisplay(_INTL("{1} cannot use {2}!", user.pbThis, @name))
-        else
-          @battle.pbDisplay(_INTL("{1} cannot use {2} because of {3}'s {4}!",
-                                  user.pbThis, @name, bearer.pbThis(true), bearer.abilityName))
-        end
-        @battle.pbHideAbilitySplash(bearer)
-        return true
+    bearer = @battle.pbCheckGlobalAbility(:DAMP, true)
+    if bearer
+      @battle.pbShowAbilitySplash(bearer)
+      if Battle::Scene::USE_ABILITY_SPLASH
+        @battle.pbDisplay(_INTL("{1} cannot use {2}!", user.pbThis, @name))
+      else
+        @battle.pbDisplay(_INTL("{1} cannot use {2} because of {3}'s {4}!",
+                                user.pbThis, @name, bearer.pbThis(true), bearer.abilityName))
       end
+      @battle.pbHideAbilitySplash(bearer)
+      return true
     end
     return false
   end
@@ -752,19 +750,17 @@ class Battle::Move::UserFaintsExplosive < Battle::Move
   def pbNumHits(user, targets); return 1;    end
 
   def pbMoveFailed?(user, targets)
-    if !@battle.moldBreaker
-      bearer = @battle.pbCheckGlobalAbility(:DAMP)
-      if bearer
-        @battle.pbShowAbilitySplash(bearer)
-        if Battle::Scene::USE_ABILITY_SPLASH
-          @battle.pbDisplay(_INTL("{1} cannot use {2}!", user.pbThis, @name))
-        else
-          @battle.pbDisplay(_INTL("{1} cannot use {2} because of {3}'s {4}!",
-                                  user.pbThis, @name, bearer.pbThis(true), bearer.abilityName))
-        end
-        @battle.pbHideAbilitySplash(bearer)
-        return true
+    bearer = @battle.pbCheckGlobalAbility(:DAMP, true)
+    if bearer
+      @battle.pbShowAbilitySplash(bearer)
+      if Battle::Scene::USE_ABILITY_SPLASH
+        @battle.pbDisplay(_INTL("{1} cannot use {2}!", user.pbThis, @name))
+      else
+        @battle.pbDisplay(_INTL("{1} cannot use {2} because of {3}'s {4}!",
+                                user.pbThis, @name, bearer.pbThis(true), bearer.abilityName))
       end
+      @battle.pbHideAbilitySplash(bearer)
+      return true
     end
     return false
   end

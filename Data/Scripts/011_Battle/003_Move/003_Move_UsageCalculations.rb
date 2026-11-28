@@ -282,7 +282,7 @@ class Battle::Move
         b.ability, modifiers, user, target, self, @calcType
       )
     end
-    if target.abilityActive? && !@battle.moldBreaker
+    if target.abilityActive? && !target.beingMoldBroken?
       Battle::AbilityEffects.triggerAccuracyCalcFromTarget(
         target.ability, modifiers, user, target, self, @calcType
       )
@@ -337,7 +337,7 @@ class Battle::Move
     if c >= 0 && user.abilityActive?
       c = Battle::AbilityEffects.triggerCriticalCalcFromUser(user.ability, user, target, c)
     end
-    if c >= 0 && target.abilityActive? && !@battle.moldBreaker
+    if c >= 0 && target.abilityActive? && !target.beingMoldBroken?
       c = Battle::AbilityEffects.triggerCriticalCalcFromTarget(target.ability, user, target, c)
     end
     # Item effects that alter critical hit rate
@@ -419,7 +419,7 @@ class Battle::Move
     baseDmg = pbBaseDamage(@baseDamage, user, target)
     # Calculate user's attack stat
     atk, atkStage = pbGetAttackStats(user, target)
-    if !target.hasActiveAbility?(:UNAWARE) || @battle.moldBreaker
+    if !target.hasActiveAbility?(:UNAWARE) || target.beingMoldBroken?
       atkStage = 6 if target.damageState.critical && atkStage < 6
       atk = (atk.to_f * stageMul[atkStage] / stageDiv[atkStage]).floor
     end
@@ -489,30 +489,30 @@ class Battle::Move
         user.ability, user, target, self, multipliers, baseDmg, type
       )
     end
-    if !@battle.moldBreaker
-      # NOTE: It's odd that the user's Mold Breaker prevents its partner's
-      #       beneficial abilities (i.e. Flower Gift boosting Atk), but that's
-      #       how it works.
-      user.allAllies.each do |b|
-        next if !b.abilityActive?
-        Battle::AbilityEffects.triggerDamageCalcFromAlly(
-          b.ability, user, target, self, multipliers, baseDmg, type
-        )
-      end
-      if target.abilityActive?
+    # NOTE: It's odd that the user's Mold Breaker prevents its partner's
+    #       beneficial abilities (i.e. Flower Gift boosting Atk), but that's
+    #       how it works.
+    user.allAllies.each do |b|
+      next if !b.abilityActive? || b.beingMoldBroken?
+      Battle::AbilityEffects.triggerDamageCalcFromAlly(
+        b.ability, user, target, self, multipliers, baseDmg, type
+      )
+    end
+    if target.abilityActive?
+      if !target.beingMoldBroken?
         Battle::AbilityEffects.triggerDamageCalcFromTarget(
           target.ability, user, target, self, multipliers, baseDmg, type
         )
-        Battle::AbilityEffects.triggerDamageCalcFromTargetNonIgnorable(
-          target.ability, user, target, self, multipliers, baseDmg, type
-        )
       end
-      target.allAllies.each do |b|
-        next if !b.abilityActive?
-        Battle::AbilityEffects.triggerDamageCalcFromTargetAlly(
-          b.ability, user, target, self, multipliers, baseDmg, type
-        )
-      end
+      Battle::AbilityEffects.triggerDamageCalcFromTargetNonIgnorable(
+        target.ability, user, target, self, multipliers, baseDmg, type
+      )
+    end
+    target.allAllies.each do |b|
+      next if !b.abilityActive? || b.beingMoldBroken?
+      Battle::AbilityEffects.triggerDamageCalcFromTargetAlly(
+        b.ability, user, target, self, multipliers, baseDmg, type
+      )
     end
     # Item effects that alter damage
     if user.itemActive?
@@ -673,7 +673,7 @@ class Battle::Move
       multipliers[:final_damage_multiplier] *= 0.5
     end
     # Monarch
-    if !@battle.moldBreaker
+    if !b.beingMoldBroken?
       battlersAndParty = @battle.pbGetBattlersAndParty(user.index)
       for b in battlersAndParty[0]
         next if b.fainted?
@@ -775,7 +775,7 @@ class Battle::Move
   # Additional effect chance
   #=============================================================================
   def pbAdditionalEffectChance(user, target, effectChance = 0)
-    return 0 if target.hasActiveAbility?(:SHIELDDUST) && !@battle.moldBreaker
+    return 0 if target.hasActiveAbility?(:SHIELDDUST) && !target.beingMoldBroken?
     ret = (effectChance > 0) ? effectChance : @addlEffect
     if (Settings::MECHANICS_GENERATION >= 6 || @function != "EffectDependsOnEnvironment") &&
        (user.hasActiveAbility?(:SERENEGRACE) || user.pbOwnSide.effects[PBEffects::Rainbow] > 0 || user.effects[PBEffects::Encourage])
@@ -790,7 +790,7 @@ class Battle::Move
   def pbFlinchChance(user, target)
     return 0 if flinchingMove?
     return 0 if !target.affectedByAdditionalEffects?
-    return 0 if target.hasActiveAbility?(:SHIELDDUST) && !@battle.moldBreaker
+    return 0 if target.hasActiveAbility?(:SHIELDDUST) && !target.beingMoldBroken?
     ret = 0
     if user.hasActiveAbility?(:STENCH, true) ||
        user.hasActiveItem?([:KINGSROCK, :RAZORFANG], true)

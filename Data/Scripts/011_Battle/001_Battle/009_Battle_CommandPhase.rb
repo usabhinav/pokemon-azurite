@@ -38,7 +38,7 @@ class Battle
     battler = @battlers[idxBattler]
     return false if !battler || battler.fainted?
     return false if battler.effects[PBEffects::Commanding] >= 0
-    return true if battler.hasActiveAbility?(:UNSTABLE) && !self.moldBreaker
+    return true if battler.hasActiveAbility?(:UNSTABLE)
     return false if battler.usingMultiTurnAttack?
     return true
   end

@@ -84,7 +84,7 @@ class Battle::Move::OHKO < Battle::Move::FixedDamageMove
       @battle.pbDisplay(_INTL("{1} is unaffected!", target.pbThis)) if show_message
       return true
     end
-    if target.hasActiveAbility?(:STURDY) && !@battle.moldBreaker
+    if target.hasActiveAbility?(:STURDY) && !target.beingMoldBroken?
       if show_message
         @battle.pbShowAbilitySplash(target)
         if Battle::Scene::USE_ABILITY_SPLASH
@@ -184,7 +184,7 @@ class Battle::Move::OHKOIfTargetLessThan30PercentOfTotalHPAndHalveUserDefenseThi
   def shouldTriggerOHKO(user, target)
     return target.hp < (target.totalhp * 0.3).ceil &&
            target.level <= user.level &&
-           !(target.hasActiveAbility?(:STURDY) && !@battle.moldBreaker)
+           !(target.hasActiveAbility?(:STURDY) && !target.beingMoldBroken?)
   end
 end
 

@@ -2521,20 +2521,18 @@ Battle::AbilityEffects::OnBeingHit.add(:AFTERMATH,
     next if !target.fainted?
     next if !move.pbContactMove?(user)
     battle.pbShowAbilitySplash(target)
-    if !battle.moldBreaker
-      dampBattler = battle.pbCheckGlobalAbility(:DAMP)
-      if dampBattler
-        battle.pbShowAbilitySplash(dampBattler)
-        if Battle::Scene::USE_ABILITY_SPLASH
-          battle.pbDisplay(_INTL("{1} cannot use {2}!", target.pbThis, target.abilityName))
-        else
-          battle.pbDisplay(_INTL("{1} cannot use {2} because of {3}'s {4}!",
-             target.pbThis, target.abilityName, dampBattler.pbThis(true), dampBattler.abilityName))
-        end
-        battle.pbHideAbilitySplash(dampBattler)
-        battle.pbHideAbilitySplash(target)
-        next
+    dampBattler = battle.pbCheckGlobalAbility(:DAMP, true)
+    if dampBattler
+      battle.pbShowAbilitySplash(dampBattler)
+      if Battle::Scene::USE_ABILITY_SPLASH
+        battle.pbDisplay(_INTL("{1} cannot use {2}!", target.pbThis, target.abilityName))
+      else
+        battle.pbDisplay(_INTL("{1} cannot use {2} because of {3}'s {4}!",
+            target.pbThis, target.abilityName, dampBattler.pbThis(true), dampBattler.abilityName))
       end
+      battle.pbHideAbilitySplash(dampBattler)
+      battle.pbHideAbilitySplash(target)
+      next
     end
     if user.takesIndirectDamage?(Battle::Scene::USE_ABILITY_SPLASH) &&
        user.affectedByContactEffect?(Battle::Scene::USE_ABILITY_SPLASH)
@@ -3231,7 +3229,7 @@ Battle::AbilityEffects::OnDealingHit.add(:POISONTOUCH,
     next if !target.affectedByAdditionalEffects?
     next if battle.pbRandom(100) >= 30
     battle.pbShowAbilitySplash(user)
-    if target.hasActiveAbility?(:SHIELDDUST) && !battle.moldBreaker
+    if target.hasActiveAbility?(:SHIELDDUST) && !target.beingMoldBroken?
       battle.pbShowAbilitySplash(target)
       if !Battle::Scene::USE_ABILITY_SPLASH
         battle.pbDisplay(_INTL("{1} is unaffected!", target.pbThis))
@@ -3548,7 +3546,7 @@ Battle::AbilityEffects::OnDealingHit.add(:TOXICCHAIN,
   proc { |ability, user, target, move, battle|
     next if !target.affectedByAdditionalEffects?
     next if !target.pbCanPoison?(user, false)
-    next if target.hasActiveAbility?(:SHIELDDUST) && !battle.moldBreaker
+    next if target.hasActiveAbility?(:SHIELDDUST) && !target.beingMoldBroken?
     next if battle.pbRandom(100) >= 30
     battle.pbShowAbilitySplash(user)
     msg = nil
@@ -3674,7 +3672,7 @@ Battle::AbilityEffects::OnEndOfUsingMove.add(:TRICKSTER,
       next if user.item==0 && b.item==0
       next if b.unlosableItem?(b.item) || user.unlosableItem?(b.item) || b.unlosableItem?(user.item) || user.unlosableItem?(user.item)
       battle.pbShowAbilitySplash(user)
-      if b.hasActiveAbility?(:STICKYHOLD) && !battle.moldBreaker
+      if b.hasActiveAbility?(:STICKYHOLD) && !b.beingMoldBroken?
         battle.pbShowAbilitySplash(b) if user.opposes?(b)
         if Battle::Scene::USE_ABILITY_SPLASH
           battle.pbDisplay(_INTL("{1}'s item cannot be swapped!",b.pbThis))
@@ -6325,7 +6323,7 @@ Battle::AbilityEffects::OnDealingStatus.add(:POISONPUPPETEER,
 Battle::AbilityEffects::OnTargetedForHit.add(:TERASHELL,
   proc { |ability, user, target, move, hit_num, battle|
     next if !target.isSpecies?(:TERAPAGOS) || target.form != 1 || target.hp < target.totalhp
-    next if hit_num != 0 || battle.moldBreaker
+    next if hit_num != 0 || target.beingMoldBroken?
     next if !move.pbDamagingMove? || move.is_a?(Battle::Move::FixedDamageMove)
     next if Effectiveness.not_very_effective?(target.damageState.typeMod) ||
             Effectiveness.ineffective?(target.damageState.typeMod)

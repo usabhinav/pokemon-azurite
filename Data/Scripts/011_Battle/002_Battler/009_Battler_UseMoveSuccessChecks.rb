@@ -492,7 +492,7 @@ class Battle::Battler
         target.effects[PBEffects::MagicCoat] = false
         return false
       end
-      if target.hasActiveAbility?(:MAGICBOUNCE) && !@battle.moldBreaker &&
+      if target.hasActiveAbility?(:MAGICBOUNCE) && !target.beingMoldBroken? &&
          !target.effects[PBEffects::MagicBounce]
         target.damageState.magicBounce = true
         target.effects[PBEffects::MagicBounce] = true
@@ -530,11 +530,11 @@ class Battle::Battler
       return false
     end
     # Ungrounded
-    if user.hasActiveAbility?(:UNGROUNDED) && move.pbContactMove?(user) && !@battle.moldBreaker
+    if user.hasActiveAbility?(:UNGROUNDED) && move.pbContactMove?(user) && !user.beingMoldBroken?
       return true
     end
     # Immaterial (To prevent user from making contact moves)
-    if move.pbContactMove?(user) && user.hasActiveAbility?(:IMMATERIAL) && !@battle.moldBreaker
+    if move.pbContactMove?(user) && user.hasActiveAbility?(:IMMATERIAL) && !user.beingMoldBroken?
       @battle.pbShowAbilitySplash(user)
       @battle.pbDisplay(_INTL("But it failed!"))
       @battle.pbHideAbilitySplash(user)
@@ -565,7 +565,7 @@ class Battle::Battler
     # Airborne-based immunity to Ground moves
     if move.damagingMove? && move.calcType == :GROUND &&
        target.airborne? && !move.hitsFlyingTargets?
-      if target.hasAirborneAbility? && !@battle.moldBreaker
+      if target.hasAirborneAbility? && !target.beingMoldBroken?
         if show_message
           @battle.pbShowAbilitySplash(target)
           if Battle::Scene::USE_ABILITY_SPLASH
@@ -578,7 +578,7 @@ class Battle::Battler
         return false
       end
       zeroGravUser = @battle.pbCheckGlobalAbility(:ZEROGRAVITY)
-      if zeroGravUser && !@battle.moldBreaker
+      if zeroGravUser && !zeroGravUser.beingMoldBroken?
         @battle.pbShowAbilitySplash(zeroGravUser)
         if Battle::Scene::USE_ABILITY_SPLASH
           @battle.pbDisplay(_INTL("{1} avoided the attack!",target.pbThis))
@@ -622,7 +622,7 @@ class Battle::Battler
         return false
       end
       if Settings::MECHANICS_GENERATION >= 6
-        if target.hasActiveAbility?(:OVERCOAT) && !@battle.moldBreaker
+        if target.hasActiveAbility?(:OVERCOAT) && !target.beingMoldBroken?
           if show_message
             @battle.pbShowAbilitySplash(target)
             if Battle::Scene::USE_ABILITY_SPLASH

@@ -595,15 +595,15 @@ class Battle::AI
         )
       end
     end
-    if skill >= PBTrainerAI.mediumSkill && !moldBreaker
+    if skill >= PBTrainerAI.mediumSkill
       user.allAllies.each do |b|
-        next if !b.abilityActive?
+        next if !b.abilityActive? || b.beingMoldBroken?
         Battle::AbilityEffects.triggerDamageCalcFromAlly(
           b.ability, user, target, move, multipliers, baseDmg, type
         )
       end
     end
-    if skill >= PBTrainerAI.bestSkill && !moldBreaker && target.abilityActive?
+    if skill >= PBTrainerAI.bestSkill && !target.beingMoldBroken? && target.abilityActive?
       # NOTE: These abilities aren't suitable for checking at the start of the
       #       round.
       abilityBlacklist = [:FILTER, :SOLIDROCK]
@@ -619,9 +619,9 @@ class Battle::AI
         )
       end
     end
-    if skill >= PBTrainerAI.bestSkill && !moldBreaker
+    if skill >= PBTrainerAI.bestSkill
       target.allAllies.each do |b|
-        next if !b.abilityActive?
+        next if !b.abilityActive? || b.beingMoldBroken?
         Battle::AbilityEffects.triggerDamageCalcFromTargetAlly(
           b.ability, user, target, move, multipliers, baseDmg, type
         )
@@ -874,7 +874,7 @@ class Battle::AI
       if c >= 0 && user.abilityActive?
         c = Battle::AbilityEffects.triggerCriticalCalcFromUser(user.ability, user, target, c)
       end
-      if skill >= PBTrainerAI.bestSkill && c >= 0 && !moldBreaker && target.abilityActive?
+      if skill >= PBTrainerAI.bestSkill && c >= 0 && !target.beingMoldBroken? && target.abilityActive?
         c = Battle::AbilityEffects.triggerCriticalCalcFromTarget(target.ability, user, target, c)
       end
       # Item effects that alter critical hit rate
@@ -959,7 +959,7 @@ class Battle::AI
         )
       end
     end
-    if skill >= PBTrainerAI.bestSkill && target.abilityActive? && !moldBreaker
+    if skill >= PBTrainerAI.bestSkill && target.abilityActive? && !target.beingMoldBroken?
       Battle::AbilityEffects.triggerAccuracyCalcFromTarget(
         target.ability, modifiers, user, target, move, type
       )

@@ -473,7 +473,7 @@ class Battle::Battler
     ret = (@pokemon) ? @pokemon.weight : 500
     ret += @effects[PBEffects::WeightChange]
     ret = 1 if ret < 1
-    if abilityActive? && !@battle.moldBreaker
+    if abilityActive? && !beingMoldBroken?
       ret = Battle::AbilityEffects.triggerWeightCalc(self.ability, self, ret)
     end
     if itemActive?
@@ -833,6 +833,11 @@ class Battle::Battler
     return hasActiveAbility?([:MOLDBREAKER, :TERAVOLT, :TURBOBLAZE])
   end
 
+  def beingMoldBroken?
+    return false if hasActiveItem?(:ABILITYSHIELD)
+    return @battle.moldBreaker
+  end
+
   def canChangeType?
     return ![:MULTITYPE, :RKSSYSTEM].include?(@ability_id)
   end
@@ -844,12 +849,12 @@ class Battle::Battler
   def airborne?
     return false if hasActiveItem?(:IRONBALL)
     return false if @effects[PBEffects::Ingrain]
-    return false if hasActiveAbility?(:FIRMLYPLANTED) && !@battle.moldBreaker
+    return false if hasActiveAbility?(:FIRMLYPLANTED) && !beingMoldBroken?
     return false if @effects[PBEffects::SmackDown]
     return false if @battle.field.effects[PBEffects::Gravity] > 0
     return true if pbHasType?(:FLYING)
     return true if pbHasType?(:COSMIC)
-    return true if (hasAirborneAbility? || @battle.pbCheckGlobalAbility(:ZEROGRAVITY)) && !@battle.moldBreaker
+    return true if (hasAirborneAbility? || @battle.pbCheckGlobalAbility(:ZEROGRAVITY)) && !beingMoldBroken?
     return true if hasActiveItem?(:AIRBALLOON)
     return true if @effects[PBEffects::MagnetRise] > 0
     return true if @effects[PBEffects::Telekinesis] > 0
@@ -948,7 +953,7 @@ class Battle::Battler
       return false
     end
     if Settings::MECHANICS_GENERATION >= 6
-      if hasActiveAbility?(:OVERCOAT) && !@battle.moldBreaker
+      if hasActiveAbility?(:OVERCOAT) && !beingMoldBroken?
         if showMsg
           @battle.pbShowAbilitySplash(self)
           if Battle::Scene::USE_ABILITY_SPLASH
@@ -1015,7 +1020,7 @@ class Battle::Battler
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
       return false
     end
-    if hasActiveAbility?(:SUCTIONCUPS) && !@battle.moldBreaker
+    if hasActiveAbility?(:SUCTIONCUPS) && !beingMoldBroken?
       if show_message
         @battle.pbShowAbilitySplash(self)
         if Battle::Scene::USE_ABILITY_SPLASH
@@ -1027,7 +1032,7 @@ class Battle::Battler
       end
       return false
     end
-    return false if hasActiveAbility?(:GUARDDOG) && !@battle.moldBreaker
+    return false if hasActiveAbility?(:GUARDDOG) && !beingMoldBroken?
     if @effects[PBEffects::Ingrain]
       @battle.pbDisplay(_INTL("{1} anchored itself with its roots!", pbThis)) if show_message
       return false

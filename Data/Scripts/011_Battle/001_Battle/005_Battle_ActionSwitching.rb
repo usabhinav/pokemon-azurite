@@ -53,8 +53,8 @@ class Battle
     battler = @battlers[idxBattler]
     return false if battler.effects[PBEffects::Commanding] >= 0 || battler.effects[PBEffects::CommandedBy] >= 0
     return true if battler.fainted?
-    # Unstable	
-    return true if battler.hasActiveAbility?(:UNSTABLE) && !self.moldBreaker
+    # Unstable
+    return true if battler.hasActiveAbility?(:UNSTABLE)
     # Ability/item effects that allow switching no matter what
     if battler.abilityActive? &&
        Battle::AbilityEffects.triggerCertainSwitching(battler.ability, battler, self)

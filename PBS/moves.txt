@@ -12856,7 +12856,7 @@ TotalPP = 10
 Target = User
 Priority = 4
 FunctionCode = ProtectUserFromDamagingMovesSilkTrap
-Flags = CannotMetronome
+Flags = CannotMetronome,Defense
 Description = The user spins a silken trap, protecting itself from damage while lowering the Speed stat of any attacker that makes direct contact.
 #-------------------------------
 [KOWTOWCLEAVE]
@@ -12929,7 +12929,7 @@ Accuracy = 100
 TotalPP = 5
 Target = NearOther
 FunctionCode = UserVulnerableUntilNextAction
-Flags = Contact,CanProtect,CanMirrorMove
+Flags = Contact,CanProtect,CanMirrorMove,HeadBased
 Description = The user recklessly charges with its entire body. Until the user's next turn, attacks on the user can't miss and will deal double damage.
 #-------------------------------
 [ORDERUP]
@@ -12976,7 +12976,7 @@ Accuracy = 100
 TotalPP = 10
 Target = NearOther
 FunctionCode = TwoTurnAttackOneTurnInRainChargeRaiseUserSpAtk1
-Flags = CanProtect,CanMirrorMove
+Flags = CanProtect,CanMirrorMove,Projectile
 Description = The user gathers electricity on the first turn, raising its Sp. Atk stat, then fires a high-voltage shot on the next turn.
 #-------------------------------
 [DOUBLESHOCK]
@@ -13000,7 +13000,7 @@ Accuracy = 100
 TotalPP = 5
 Target = NearOther
 FunctionCode = IncreasePowerIfSuperEffective
-Flags = Contact,CanProtect,CanMirrorMove,CannotMetronome
+Flags = Contact,CanProtect,CanMirrorMove,CannotMetronome,Speed
 Description = The user races forward at ultrafast speeds, piercing its target with futuristic electricity. A supereffective hit deals more damage.
 #-------------------------------
 [SUPERCELLSLAM]
@@ -13076,7 +13076,7 @@ Accuracy = 90
 TotalPP = 10
 Target = NearOther
 FunctionCode = ConfuseTargetCrashDamageIfFails
-Flags = Contact,CanProtect,CanMirrorMove
+Flags = Contact,CanProtect,CanMirrorMove,Kicking
 EffectChance = 30
 Description = The user kicks up and slams its heel down upon the target. This may also confuse the target. If it misses, the user takes damage.
 #-------------------------------
@@ -13101,8 +13101,8 @@ Accuracy = 100
 TotalPP = 10
 Target = NearOther
 FunctionCode = LowerTargetDefense1FlinchTarget
-Flags = CanProtect,CanMirrorMove,HighCriticalHitRate
-EffectChance = 101
+Flags = CanProtect,CanMirrorMove,HighCriticalHitRate,Projectile
+EffectChance = 100
 Description = This move has a heightened chance of landing a critical hit, and may also lower the target's Defense stat or make it flinch.
 #-------------------------------
 [UPPERHAND]
@@ -13139,7 +13139,7 @@ Accuracy = 100
 TotalPP = 5
 Target = NearOther
 FunctionCode = LowerUserDefSpDef1
-Flags = CanProtect,CanMirrorMove,CannotMetronome
+Flags = CanProtect,CanMirrorMove,CannotMetronome,Projectile
 Description = The user shoots its own armor out as blazing projectiles. This also lowers the user's Defense and Sp. Def stats.
 #-------------------------------
 [RAGINGFURY]
@@ -13200,6 +13200,7 @@ TotalPP = 10
 Target = User
 Priority = 4
 FunctionCode = ProtectUserFromDamagingMovesBurningBulwark
+Flags = Defense
 Description = The user's intensely hot fur protects it from attacks and also burns any attacker that makes direct contact with it.
 #-------------------------------
 [BLEAKWINDSTORM]
@@ -13237,7 +13238,7 @@ Accuracy = 100
 TotalPP = 15
 Target = NearOther
 FunctionCode = DoublePowerIfTargetStatusProblemBurnTarget
-Flags = CanProtect,CanMirrorMove
+Flags = CanProtect,CanMirrorMove,Projectile
 EffectChance = 30
 Description = The user attacks with fireballs. This may also leave the target with a burn. This move's power doubles if the target has a status condition.
 #-------------------------------
@@ -13298,7 +13299,7 @@ Accuracy = 90
 TotalPP = 15
 Target = AllNearFoes
 FunctionCode = HealUserByHalfOfDamageDoneBurnTarget
-Flags = CanProtect,CanMirrorMove,ThawsUser
+Flags = CanProtect,CanMirrorMove,ThawsUser,Projectile
 EffectChance = 20
 Description = The user fires a blast of tea that it mixed. The user restores HP by up to half the damage dealt. This may also burn the target.
 #-------------------------------
@@ -13311,7 +13312,7 @@ Accuracy = 0
 TotalPP = 10
 Target = NearOther
 FunctionCode = AlwaysCriticalHit
-Flags = CanProtect,CanMirrorMove
+Flags = CanProtect,CanMirrorMove,Projectile
 Description = The user throws a rigged bouquet of flowers at the target. This attack never misses and always lands a critical hit.
 #-------------------------------
 [SYRUPBOMB]
@@ -13323,7 +13324,7 @@ Accuracy = 85
 TotalPP = 10
 Target = NearOther
 FunctionCode = StartSyrupBombTarget
-Flags = CanProtect,CanMirrorMove,Bomb
+Flags = CanProtect,CanMirrorMove,Bomb,BallRolling,Projectile
 EffectChance = 100
 Description = The user sets off an explosion of sticky syrup, which coats the target and lowers its Speed stat each turn for three turns.
 #-------------------------------
@@ -13336,7 +13337,7 @@ Accuracy = 100
 TotalPP = 20
 Target = NearOther
 FunctionCode = RaiseUserSpeed1
-Flags = Contact,CanProtect,CanMirrorMove,CannotMetronome
+Flags = Contact,CanProtect,CanMirrorMove,CannotMetronome,Speed
 EffectChance = 100
 Description = The user attacks suddenly as if leaping out from tall grass. The user's nimble footwork also raises its Speed stat.
 #-------------------------------
@@ -13360,7 +13361,7 @@ Accuracy = 100
 TotalPP = 5
 Target = NearOther
 FunctionCode = LowerUserDefSpDef1
-Flags = Contact,CanProtect,CanMirrorMove,Punching
+Flags = Contact,CanProtect,CanMirrorMove,Punching,HeadBased
 Description = The user smashes into the target in a full-body tackle. This also lowers the user's Defense and Sp. Def stats.
 #-------------------------------
 [SANDSEARSTORM]
@@ -13385,7 +13386,7 @@ Accuracy = 85
 TotalPP = 10
 Target = NearOther
 FunctionCode = FlinchTarget
-Flags = CanProtect,CanMirrorMove
+Flags = CanProtect,CanMirrorMove,Projectile
 EffectChance = 30
 Description = The user hurls giant chunks of ice at the target to inflict damage. This may also make the target flinch.
 #-------------------------------
@@ -13444,7 +13445,7 @@ Accuracy = 100
 TotalPP = 5
 Target = NearOther
 FunctionCode = None
-Flags = CanProtect,CanMirrorMove,CannotMetronome
+Flags = CanProtect,CanMirrorMove,CannotMetronome,Projectile
 Description = With the power of its crystals, the user bombards and eliminates the target.
 #-------------------------------
 [HYPERDRILL]
@@ -13468,7 +13469,7 @@ Accuracy = 100
 TotalPP = 10
 Target = NearOther
 FunctionCode = TypeDependsOnUserTaurosFormRemoveScreens
-Flags = Contact,CanProtect,CanMirrorMove,CannotMetronome
+Flags = Contact,CanProtect,CanMirrorMove,CannotMetronome,HeadBased
 Description = The user performs a tackle like a raging bull. This move's type depends on the user's form. It can also break barriers.
 #-------------------------------
 [POPULATIONBOMB]
@@ -13561,7 +13562,7 @@ Accuracy = 100
 TotalPP = 15
 Target = NearOther
 FunctionCode = PoisonParalyzeOrSleepTarget
-Flags = Contact,CanProtect,CanMirrorMove
+Flags = Contact,CanProtect,CanMirrorMove,Slashing
 EffectChance = 50
 Description = The user lashes out at the target with ruinous claws. This may also leave the target poisoned, paralyzed or asleep.
 #-------------------------------
@@ -13574,7 +13575,7 @@ Accuracy = 100
 TotalPP = 10
 Target = NearOther
 FunctionCode = DoublePowerIfTargetPoisonedPoisonTarget
-Flags = CanProtect,CanMirrorMove
+Flags = CanProtect,CanMirrorMove,Projectile
 EffectChance = 50
 Description = The user launches toxic barbs to inflict damage. This may also poison the target. Power is doubled if the target is already poisoned.
 #-------------------------------
@@ -13600,7 +13601,7 @@ Accuracy = 100
 TotalPP = 10
 Target = NearOther
 FunctionCode = RaiseUserSpeed1
-Flags = CanProtect,CanMirrorMove,HighCriticalHitRate
+Flags = CanProtect,CanMirrorMove,HighCriticalHitRate,Slashing,Projectile
 EffectChance = 100
 Description = The user slashes with aura-enriched wings. This also raises the user's Speed stat. It has a higher chance of landing a critical hit.
 #-------------------------------
@@ -13664,7 +13665,7 @@ Accuracy = 90
 TotalPP = 10
 Target = NearOther
 FunctionCode = RaiseUserDefense1
-Flags = Contact,CanProtect,CanMirrorMove
+Flags = Contact,CanProtect,CanMirrorMove,HeadBased
 EffectChance = 100
 Description = Cloaking itself in psychic energy, the user slams into the target. This also raises the user's Defense stat.
 #-------------------------------
@@ -13709,7 +13710,7 @@ Accuracy = 100
 TotalPP = 5
 Target = NearOther
 FunctionCode = None
-Flags = Contact,CanMirrorMove,Slashing
+Flags = Contact,CanMirrorMove,Slashing,HeadBased
 Description = The user wields the light that has accumulated atop its head to cleaves the target. This move hits through protections.
 #-------------------------------
 [STONEAXE]
@@ -13759,7 +13760,7 @@ Accuracy = 100
 TotalPP = 5
 Target = AllNearFoes
 FunctionCode = AddMoneyGainedFromBattleLowerUserSpAtk1
-Flags = CanProtect,CanMirrorMove,CannotMetronome
+Flags = CanProtect,CanMirrorMove,CannotMetronome,Projectile
 Description = The user attacks by throwing out a mass of coins. This also lowers the user's Sp. Atk stat. Money is earned after the battle.
 #-------------------------------
 [SPINOUT]
@@ -13771,7 +13772,7 @@ Accuracy = 100
 TotalPP = 5
 Target = NearOther
 FunctionCode = LowerUserSpeed2
-Flags = Contact,CanProtect,CanMirrorMove
+Flags = Contact,CanProtect,CanMirrorMove,BallRolling
 Description = The user spins furiously by straining its legs, inflicting damage on the target. This also harshly lowers the user's Speed stat.
 #-------------------------------
 [TACHYONCUTTER]
@@ -13783,7 +13784,7 @@ Accuracy = 0
 TotalPP = 10
 Target = NearOther
 FunctionCode = HitTwoTimes
-Flags = CanProtect,CanMirrorMove,Slashing
+Flags = CanProtect,CanMirrorMove,Slashing,Projectile
 Description = The user attacks by launching particle blades at the target twice in a row. This attack never misses.
 #-------------------------------
 [HARDPRESS]
@@ -13806,6 +13807,7 @@ Accuracy = 0
 TotalPP = 10
 Target = User
 FunctionCode = RaiseUserDefense2
+Flags = Defense
 Description = The user makes its skin as hard as an iron shield, sharply raising its Defense stat.
 #-------------------------------
 [WAVECRASH]
@@ -13817,7 +13819,7 @@ Accuracy = 100
 TotalPP = 10
 Target = NearOther
 FunctionCode = RecoilThirdOfDamageDealt
-Flags = Contact,CanProtect,CanMirrorMove
+Flags = Contact,CanProtect,CanMirrorMove,HeadBased
 Description = The user shrouds itself in water and slams into the target with its whole body. This also damages the user quite a lot.
 #-------------------------------
 [AQUASTEP]
@@ -13867,7 +13869,7 @@ TotalPP = 15
 Target = NearOther
 Priority = 1
 FunctionCode = None
-Flags = Contact,CanProtect,CanMirrorMove,CannotMetronome,Punching
+Flags = Contact,CanProtect,CanMirrorMove,CannotMetronome,Punching,Speed
 Description = The user summons a torrent around its fist and punches at blinding speed. This move always goes first.
 #-------------------------------
 [CHILLINGWATER]
@@ -13879,7 +13881,7 @@ Accuracy = 100
 TotalPP = 20
 Target = NearOther
 FunctionCode = LowerTargetAttack1
-Flags = CanProtect,CanMirrorMove,CannotMetronome
+Flags = CanProtect,CanMirrorMove,CannotMetronome,Projectile
 EffectChance = 100
 Description = The user showers the target with water that's so cold it saps the target's power. This also lowers the target's Attack stat.
 #-------------------------------

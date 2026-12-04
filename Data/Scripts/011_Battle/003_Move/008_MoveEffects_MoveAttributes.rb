@@ -1365,9 +1365,11 @@ end
 class Battle::Move::RemoveProtections < Battle::Move
   def pbEffectAgainstTarget(user, target)
     target.effects[PBEffects::BanefulBunker]          = false
+    target.effects[PBEffects::BurningBulwark]         = false
     target.effects[PBEffects::KingsShield]            = false
     target.effects[PBEffects::Obstruct]               = false
     target.effects[PBEffects::Protect]                = false
+    target.effects[PBEffects::SilkTrap]               = false
     target.effects[PBEffects::SpikyShield]            = false
     target.effects[PBEffects::BarkArmor]              = false
     target.effects[PBEffects::Refraction]             = false
@@ -1389,9 +1391,11 @@ class Battle::Move::RemoveProtectionsBypassSubstitute < Battle::Move
 
   def pbEffectAgainstTarget(user, target)
     target.effects[PBEffects::BanefulBunker]          = false
+    target.effects[PBEffects::BurningBulwark]         = false
     target.effects[PBEffects::KingsShield]            = false
     target.effects[PBEffects::Obstruct]               = false
     target.effects[PBEffects::Protect]                = false
+    target.effects[PBEffects::SilkTrap]               = false
     target.effects[PBEffects::SpikyShield]            = false
     target.effects[PBEffects::BarkArmor]              = false
     target.effects[PBEffects::Refraction]             = false
@@ -1430,9 +1434,11 @@ class Battle::Move::HoopaRemoveProtectionsBypassSubstituteLowerUserDef1 < Battle
 
   def pbEffectAgainstTarget(user, target)
     target.effects[PBEffects::BanefulBunker]          = false
+    target.effects[PBEffects::BurningBulwark]         = false
     target.effects[PBEffects::KingsShield]            = false
     target.effects[PBEffects::Obstruct]               = false
     target.effects[PBEffects::Protect]                = false
+    target.effects[PBEffects::SilkTrap]               = false
     target.effects[PBEffects::SpikyShield]            = false
     target.effects[PBEffects::BarkArmor]              = false
     target.effects[PBEffects::Refraction]             = false
@@ -2003,7 +2009,7 @@ end
 # (Chip Away, Darkest Lariat, Sacred Sword)
 #===============================================================================
 class Battle::Move::IgnoreTargetDefSpDefEvaStatStages < Battle::Move
-  def pbCalcAccuracyMultipliers(user, target, multipliers)
+  def pbCalcAccuracyModifiers(user, target, multipliers)
     super
     modifiers[:evasion_stage] = 0
   end
@@ -2107,22 +2113,23 @@ class Battle::Move::IncreasePowerIfSuperEffective < Battle::Move
 end
 
 #===============================================================================
-# Fickle Beam
+# Power is doubled 30% of the time. (Fickle Beam)
 #===============================================================================
 class Battle::Move::DoublePower30PercentChance < Battle::Move
   def pbOnStartUse(user, targets)
-    @allOutAttack = (@battle.pbRandom(100) < 30)
-    if @allOutAttack
-      @battle.pbDisplay(_INTL("{1} is going all out for this attack!", user.pbThis))
+    @double_power = @battle.pbRandom(100) < 30
+    if @double_power
+      @battle.pbDisplayBrief(_INTL("{1} is going all out for this attack!", user.pbThis))
     end
   end
 
   def pbBaseDamage(baseDmg, user, target)
-    return (@allOutAttack) ? baseDmg * 2 : baseDmg
+    baseDmg *= 2 if @double_power
+    return baseDmg
   end
   
   def pbShowAnimation(id, user, targets, hitNum = 0, showAnimation = true)
-    hitNum = 1 if @allOutAttack
+    hitNum = 1 if @double_power
     super
   end
 end
@@ -2194,7 +2201,8 @@ end
 #===============================================================================
 class Battle::Move::IgnoreTargetStatStagesNormalEffectiveAgainstFairy < Battle::Move::IgnoreTargetDefSpDefEvaStatStages
   def pbCalcTypeModSingle(moveType, defType, user, target)
-    if moveType == :DRAGON && defType == :FAIRY
+    if Effectiveness.ineffective_type?(moveType, defType) &&
+       moveType == :DRAGON && defType == :FAIRY
       return Effectiveness::NORMAL_EFFECTIVE_ONE
     end
     return super

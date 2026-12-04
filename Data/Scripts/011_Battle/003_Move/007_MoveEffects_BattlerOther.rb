@@ -1135,8 +1135,7 @@ class Battle::Move::FlinchTargetFailsIfTargetNotUsingPriorityMove < Battle::Move
   def pbMoveFailed?(user, targets)
     failed = true
     targets.each do |target|
-      next if target.movedThisRound?
-      failed = false if @battle.choices[target.index][4] > 0
+      failed = false if !target.movedThisRound? && @battle.choices[target.index][4] > 0
     end
     if failed
       @battle.pbDisplay(_INTL("But it failed!"))
@@ -1204,7 +1203,7 @@ class Battle::Move::ConfuseTarget < Battle::Move
 end
 
 #===============================================================================
-# Confuses the target if its stats were raised earlier this turn.
+# Confuses the target if the target's stat(s) were raised earlier this turn.
 # (Alluring Voice)
 #===============================================================================
 class Battle::Move::ConfuseTargetIfTargetStatsRaisedThisTurn < Battle::Move::ConfuseTarget
@@ -2566,7 +2565,7 @@ end
 #===============================================================================
 class Battle::Move::BurnTargetAlwaysHitsInRain < Battle::Move::BurnTarget
   def pbBaseAccuracy(user, target)
-    return 0 if [:Rain, :HeavyRain].include?(target.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
+    return 0 if [:Rain, :HeavyRain, :Thunderstorm].include?(target.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
     return super
   end
 end
@@ -2576,14 +2575,14 @@ end
 #===============================================================================
 class Battle::Move::ParalyzeTargetAlwaysHitsInRain < Battle::Move::ParalyzeTarget
   def pbBaseAccuracy(user, target)
-    return 0 if [:Rain, :HeavyRain].include?(target.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
+    return 0 if [:Rain, :HeavyRain, :Thunderstorm].include?(target.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
     return super
   end
 end
 
 #===============================================================================
-# Until the user's next action, attacks against it are certain to hit and do
-# double damage. (Glaive Rush)
+# Until the user next acts, attacks against it are certain to hit and do double
+# damage. (Glaive Rush)
 #===============================================================================
 class Battle::Move::UserVulnerableUntilNextAction < Battle::Move
   def pbEffectAgainstTarget(user, target)

@@ -105,6 +105,8 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "RandomPowerDoublePowerIfTargetUnderground"
     #---------------------------------------------------------------------------
+    when "DoublePower30PercentChance"
+    #---------------------------------------------------------------------------
     when "DoublePowerIfTargetHPLessThanHalf"
     #---------------------------------------------------------------------------
     when "DoublePowerIfUserPoisonedBurnedParalyzed"
@@ -236,7 +238,8 @@ class Battle::AI
       score += 20 if user.pbOpposingSide.effects[PBEffects::Reflect] > 0
       score += 20 if user.pbOpposingSide.effects[PBEffects::LightScreen] > 0
     #---------------------------------------------------------------------------
-    when "ProtectUser", "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack", "ProtectUserChangeUserTypeToIncomingAttackType"
+    when "ProtectUser", "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack", "ProtectUserChangeUserTypeToIncomingAttackType",
+         "ProtectUserFromDamagingMovesSilkTrap", "ProtectUserFromDamagingMovesBurningBulwark"
       if user.effects[PBEffects::ProtectRate] > 1 ||
          target.effects[PBEffects::HyperBeam] > 0
         score -= 90
@@ -442,7 +445,7 @@ class Battle::AI
         score -= 60
       end
     #---------------------------------------------------------------------------
-    when "IgnoreTargetDefSpDefEvaStatStages"
+    when "IgnoreTargetDefSpDefEvaStatStages", "IgnoreTargetStatStagesNormalEffectiveAgainstFairy"
     #---------------------------------------------------------------------------
     when "TypeIsUserFirstType"
     #---------------------------------------------------------------------------
@@ -623,7 +626,7 @@ class Battle::AI
         score += 20
       end
     #---------------------------------------------------------------------------
-    when "TwoTurnAttackChargeRaiseUserSpAtk1"
+    when "TwoTurnAttackChargeRaiseUserSpAtk1", "TwoTurnAttackOneTurnInRainChargeRaiseUserSpAtk1"
       aspeed = pbRoughStat(user, :SPEED, skill)
       ospeed = pbRoughStat(target, :SPEED, skill)
       if (aspeed > ospeed && user.hp > user.totalhp / 3) || user.hp > user.totalhp / 2

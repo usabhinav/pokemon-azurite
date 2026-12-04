@@ -341,7 +341,7 @@ class Battle::AI
       baseDmg = 60
     when "DoublePowerIfTargetUnderwater", "DoublePowerIfTargetUnderground",
          "BindTargetDoublePowerIfTargetUnderwater", "DoublePowerIfResistedByTarget",
-         "DoublePowerIfTargetHasMoreHPThanUser"
+         "DoublePowerIfTargetHasMoreHPThanUser", "IncreasePowerIfSuperEffective"
       baseDmg = move.pbModifyDamage(baseDmg, user, target)
     # Gust, Twister, Venoshock, Smelling Salts, Wake-Up Slap, Facade, Hex, Brine,
     # Retaliate, Weather Ball, Return, Frustration, Eruption, Crush Grip,
@@ -354,6 +354,7 @@ class Battle::AI
          "DoublePowerIfTargetAsleepCureTarget",
          "DoublePowerIfUserPoisonedBurnedParalyzed",
          "DoublePowerIfTargetStatusProblem",
+         "DoublePower30PercentChance",
          "DoublePowerIfTargetHPLessThanHalf",
          "DoublePowerIfAllyFaintedLastTurn",
          "DoublePowerIfTargetHasCrystalType",
@@ -677,6 +678,10 @@ class Battle::AI
     if skill >= PBTrainerAI.mediumSkill &&
        user.effects[PBEffects::Charge] > 0 && type == :ELECTRIC
       multipliers[:base_damage_multiplier] *= 2
+    end
+    # Glaive Rush
+    if target.effects[PBEffects::Vulnerable]
+      multipliers[:final_damage_multiplier] *= 2
     end
     # Mud Sport and Water Sport
     if skill >= PBTrainerAI.mediumSkill

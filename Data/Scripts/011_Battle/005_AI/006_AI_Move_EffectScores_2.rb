@@ -132,7 +132,7 @@ class Battle::AI
         score -= 90 if move.statusMove?
       end
     #---------------------------------------------------------------------------
-    when "ParalyzeTarget", "ParalyzeTargetIfNotTypeImmune",
+    when "ParalyzeTarget", "ParalyzeTargetIfNotTypeImmune", "ParalyzeTargetAlwaysHitsInRain",
          "ParalyzeTargetAlwaysHitsInRainHitsTargetInSky", "ParalyzeFlinchTarget"
       if target.pbCanParalyze?(user, false) &&
          !(skill >= PBTrainerAI.mediumSkill &&
@@ -353,7 +353,7 @@ class Battle::AI
         score += 30
       end
     #---------------------------------------------------------------------------
-    when "FlinchTarget"
+    when "FlinchTarget", "FlinchTargetFailsIfTargetNotUsingPriorityMove"
       score += 30
       if skill >= PBTrainerAI.highSkill
         score += 30 if !target.hasActiveAbility?(:INNERFOCUS) &&
@@ -398,7 +398,8 @@ class Battle::AI
         score += 30 if target.spatk < 70
       end
     #---------------------------------------------------------------------------
-    when "ConfuseTarget", "ConfuseTargetAlwaysHitsInRainHitsTargetInSky", "ConfuseFlinchTarget"
+    when "ConfuseTarget", "ConfuseTargetAlwaysHitsInRainHitsTargetInSky", "ConfuseFlinchTarget",
+         "ConfuseTargetIfTargetStatsRaisedThisTurn", "ConfuseTargetCrashDamageIfFails"
       if target.pbCanConfuse?(user, false)
         score += 30
       elsif skill >= PBTrainerAI.mediumSkill
@@ -638,6 +639,9 @@ class Battle::AI
     when "UserLosesFireType"
       score -= 90 if !user.pbHasType?(:FIRE)
     #---------------------------------------------------------------------------
+    when "UserLosesElectricType"
+      score -= 90 if !user.pbHasType?(:ELECTRIC)
+    #---------------------------------------------------------------------------
     when "ReplaceTargetSecondTypeWithCrystalTypeAndConfuseTargetAndLowerTargetHP30Percent"
       score -= 45 if !target.canChangeType? || target.pbHasType?(:CRYSTAL)
       score -= 45 if !target.pbCanConfuse?(user, false)
@@ -741,6 +745,8 @@ class Battle::AI
       end
     #---------------------------------------------------------------------------
     when "IgnoreTargetAbility"
+    #---------------------------------------------------------------------------
+    when "UserVulnerableUntilNextAction"
     #---------------------------------------------------------------------------
     when "StartUserAirborne"
       if user.effects[PBEffects::MagnetRise] > 0 ||

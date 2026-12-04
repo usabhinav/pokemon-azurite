@@ -439,8 +439,6 @@ class Battle::Move
     pbCalcDamageMultipliers(user, target, numTargets, type, baseDmg, multipliers)
     # Main damage calculation
     baseDmg = [(baseDmg * multipliers[:base_damage_multiplier]).round, 1].max
-    # Glaive Rush
-    multipliers[:final_damage_multiplier] *= 2 if target.effects[PBEffects::Vulnerable]
     # Master's Belt (base damage of at least 90)
     if user.hasActiveItem?(:MASTERSBELT) && user.pbHasType?(:FIGHTING) && !multiHitMove? && type == :FIGHTING
       baseDmg = [baseDmg, 90].max
@@ -538,6 +536,9 @@ class Battle::Move
     end
     if user.effects[PBEffects::Charge] > 0 && type == :ELECTRIC
       multipliers[:base_damage_multiplier] *= 2
+    end
+    if target.effects[PBEffects::Vulnerable]
+      multipliers[:final_damage_multiplier] *= 2
     end
     # Mud Sport
     if type == :ELECTRIC

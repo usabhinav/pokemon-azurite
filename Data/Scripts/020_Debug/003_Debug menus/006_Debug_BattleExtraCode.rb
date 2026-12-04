@@ -16,6 +16,7 @@ module Battle::DebugVariables
     PBEffects::BideTarget     => { name: "Bide last battler to hurt self",                  default: -1 },   # Battler index
     PBEffects::BoosterEnergy  => { name: "Booster Energy's effect applies",                 default: false},
     PBEffects::BlindRage      => { name: "Used Blind Rage",                                 default: false },
+    PBEffects::BurningBulwark => { name: "Burning Bulwark applies this round",              default: false},
     PBEffects::BurnUp         => { name: "Burn Up has removed self's Fire type",            default: false },
     PBEffects::Charge         => { name: "Charge number of rounds remaining",               default: 0 },
     PBEffects::ChoiceBand     => { name: "Move locked into by Choice items",                default: nil, type: :move },
@@ -35,6 +36,7 @@ module Battle::DebugVariables
 #    PBEffects::DestinyBondTarget - not suitable for setting via debug
     PBEffects::Disable        => { name: "Disable number of rounds remaining",              default: 0 },
     PBEffects::DisableMove    => { name: "Disabled move",                                   default: nil, type: :move },
+    PBEffects::DoubleShock    => { name: "Double Shock has removed self's Electric type",   default: false},
     PBEffects::DoomedSerenadeCount => { name: "Doomed Serenade number of rounds remaining", default: 0 },
     PBEffects::DoomedSerenadeUser => { name: "Battler that used Doomed Serenade on self",   default: -1 },   # Battler index
     PBEffects::DragonsPrideTurnCount => { name: "Dragon's Pride number of rounds remaining", default: 0 },
@@ -114,6 +116,7 @@ module Battle::DebugVariables
     PBEffects::Rollout        => { name: "Rollout rounds remaining (lower=stronger)",       default: 0 },
     PBEffects::Roost          => { name: "Roost removing Flying type this round",           default: false },
 #    PBEffects::ShellTrap - only applies to use of specific move, not suitable for setting via debug
+    PBEffects::SilkTrap       => {name: "Silk Trap applies this round",                    default: false},
 #    PBEffects::SkyDrop - only applies to use of specific move, not suitable for setting via debug
     PBEffects::SlowStart      => { name: "Slow Start rounds remaining",                     default: 0 },
     PBEffects::SmackDown      => { name: "Smack Down is grounding self",                    default: false },
@@ -140,6 +143,7 @@ module Battle::DebugVariables
 #    PBEffects::Type3 - set elsewhere
     PBEffects::Unburden       => { name: "Self lost its item (for Unburden)",               default: false },
     PBEffects::Uproar         => { name: "Uproar number of rounds remaining",               default: 0 },
+    PBEffects::Vulnerable     => { name: "Attacks definitely hit self (Glaive Rush)",       default: false},
     PBEffects::WarCryActive   => { name: "War Cry applies",                                 default: false },
     PBEffects::WaterSport     => { name: "Used Water Sport (Gen 5 and older)",              default: false },
     PBEffects::WeightChange   => { name: "Weight change +0.1*x kg",                         default: 0, min: -99_999, max: 99_999 },

@@ -209,23 +209,11 @@ class Battle::Move::FailsIfTargetActed < Battle::Move
 end
 
 #===============================================================================
-# If attack misses, user takes crash damage of 1/2 of max HP.
-# (High Jump Kick, Jump Kick)
+# If attack misses, user takes crash damage of 1/2 of max HP. Can't be used in
+# gravity. (High Jump Kick, Jump Kick)
 #===============================================================================
-class Battle::Move::CrashDamageIfFailsUnusableInGravity < Battle::Move
-  def recoilMove?;        return true; end
+class Battle::Move::CrashDamageIfFailsUnusableInGravity < Battle::Move::CrashDamageIfFails
   def unusableInGravity?; return true; end
-
-  def pbCrashDamage(user)
-    return if !user.takesIndirectDamage?
-    @battle.pbDisplay(_INTL("{1} kept going and crashed!", user.pbThis))
-    @battle.scene.pbDamageAnimation(user)
-    crash_damage = user.totalhp / 2
-    crash_damage = (crash_damage * 1.5).floor if user.hasActiveAbility?(:EXPLOSIVEEXHAUST)
-    user.pbReduceHP(crash_damage, false)
-    user.pbItemHPHealCheck
-    user.pbFaint if user.fainted?
-  end
 end
 
 #===============================================================================
@@ -450,16 +438,16 @@ class Battle::Move::AddSpikesToFoeSide < Battle::Move
   def pbEffectGeneral(user)
     return if damagingMove?
     user.pbOpposingSide.effects[PBEffects::Spikes] += 1
-    @battle.pbDisplay(_INTL("Spikes were scattered all around {1}'s feet!",
-                            user.pbOpposingTeam(true)))
+    @battle.pbDisplay(_INTL("Spikes were scattered all around {1} feet!",
+                            user.pbOfOpposingTeam(true)))
   end
 
   def pbAdditionalEffect(user, target)
     return if user.fainted?
     return if user.pbOpposingSide.effects[PBEffects::Spikes] >= 3
     user.pbOpposingSide.effects[PBEffects::Spikes] += 1
-    @battle.pbDisplay(_INTL("Spikes were scattered all around {1}'s feet!",
-                            user.pbOpposingTeam(true)))
+    @battle.pbDisplay(_INTL("Spikes were scattered all around {1} feet!",
+                            user.pbOfOpposingTeam(true)))
   end
 end
 

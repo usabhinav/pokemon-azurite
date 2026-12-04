@@ -141,6 +141,8 @@ module Settings
     "ProtectUserFromDamagingMovesObstruct",              # Obstruct
     "ProtectUserFromTargetingMovesSpikyShield",          # Spiky Shield
     "ProtectUserBanefulBunker",                          # Baneful Bunker
+    "ProtectUserFromDamagingMovesSilkTrap",              # Silk Trap
+    "ProtectUserFromDamagingMovesBurningBulwark",        # Burning Bulwark
     "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack",  # Bark Armor
     "ProtectUserChangeUserTypeToIncomingAttackType",     # Refraction
     # Moves that call other moves

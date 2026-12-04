@@ -732,6 +732,8 @@ class Battle::Move::UseLastMoveUsed < Battle::Move
       "ProtectUserFromDamagingMovesObstruct",              # Obstruct           # Not listed on Bulbapedia
       "ProtectUserFromTargetingMovesSpikyShield",          # Spiky Shield
       "ProtectUserBanefulBunker",                          # Baneful Bunker
+      "ProtectUserFromDamagingMovesSilkTrap",              # Silk Trap
+      "ProtectUserFromDamagingMovesBurningBulwark",        # Burning Bulwark
       "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack",  # Bark Armor
       "ProtectUserChangeUserTypeToIncomingAttackType",     # Refraction
       # Moves that call other moves
@@ -1005,6 +1007,8 @@ class Battle::Move::UseRandomMove < Battle::Move
       "ProtectUserFromDamagingMovesObstruct",              # Obstruct
       "ProtectUserFromTargetingMovesSpikyShield",          # Spiky Shield
       "ProtectUserBanefulBunker",                          # Baneful Bunker
+      "ProtectUserFromDamagingMovesSilkTrap",              # Silk Trap
+      "ProtectUserFromDamagingMovesBurningBulwark",        # Burning Bulwark
       "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack",  # Bark Armor
       "ProtectUserChangeUserTypeToIncomingAttackType",     # Refraction
       # Moves that call other moves
@@ -1109,6 +1113,8 @@ class Battle::Move::UseRandomMoveFromUserParty < Battle::Move
       "ProtectUserFromDamagingMovesObstruct",              # Obstruct           # Not listed on Bulbapedia
       "ProtectUserFromTargetingMovesSpikyShield",          # Spiky Shield
       "ProtectUserBanefulBunker",                          # Baneful Bunker
+      "ProtectUserFromDamagingMovesSilkTrap",              # Silk Trap
+      "ProtectUserFromDamagingMovesBurningBulwark",        # Burning Bulwark
       "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack",  # Bark Armor
       "ProtectUserChangeUserTypeToIncomingAttackType",     # Refraction
       # Moves that call other moves

@@ -52,7 +52,7 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "FailsIfTargetActed"
     #---------------------------------------------------------------------------
-    when "CrashDamageIfFailsUnusableInGravity", "CrashDamageWithSpeedIfFails", "ConfuseUserIfFails"
+    when "CrashDamageIfFails", "CrashDamageIfFailsUnusableInGravity", "CrashDamageWithSpeedIfFails", "ConfuseUserIfFails"
       score += 10 * (user.modifiedStages[:ACCURACY] - target.modifiedStages[:EVASION])
     #---------------------------------------------------------------------------
     when "RaiseUserAccuracy1IfFails"
@@ -141,13 +141,15 @@ class Battle::AI
       score -= 100 if @battle.field.terrain == :None
     #---------------------------------------------------------------------------
     when "AddSpikesToFoeSide"
-      if user.pbOpposingSide.effects[PBEffects::Spikes] >= 3
-        score -= 90
-      elsif user.allOpposing(true).none? { |b| @battle.pbCanChooseNonActive?(b.index) }
-        score -= 90   # Opponent can't switch in any Pokemon
-      else
-        score += 10 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
-        score += [40, 26, 13][user.pbOpposingSide.effects[PBEffects::Spikes]]
+      if !move.damagingMove?
+        if user.pbOpposingSide.effects[PBEffects::Spikes] >= 3
+          score -= 90
+        elsif user.allOpposing(true).none? { |b| @battle.pbCanChooseNonActive?(b.index) }
+          score -= 90   # Opponent can't switch in any Pokemon
+        else
+          score += 10 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
+          score += [40, 26, 13][user.pbOpposingSide.effects[PBEffects::Spikes]]
+        end
       end
     #---------------------------------------------------------------------------
     when "AddToxicSpikesToFoeSide"
@@ -679,6 +681,15 @@ class Battle::AI
         score += 30
       end
     #---------------------------------------------------------------------------
+    when "RaiseAlliesCriticalHitRate1Or2IfDragonType"
+      has_ally = false
+      user.allAllies.each do |b|
+        next if b.criticalHitRate > 0
+        next if !b.moves.any? { |m| next m&.damagingMove? }
+        has_ally = true
+      end
+      score = 0 if !has_ally
+    #---------------------------------------------------------------------------
     when "RaiseUserAtkDef1"
       if user.statStageAtMax?(:ATTACK) &&
          user.statStageAtMax?(:DEFENSE)
@@ -698,6 +709,35 @@ class Battle::AI
           elsif skill >= PBTrainerAI.highSkill
             score -= 90
           end
+        end
+      end
+    #---------------------------------------------------------------------------
+    when "RaiseUserAtkDefSpd1"
+      if user.statStageAtMax?(:ATTACK) &&
+         user.statStageAtMax?(:DEFENSE) &&
+         user.statStageAtMax?(:SPEED)
+        score -= 90
+      else
+        score -= user.stages[:ATTACK] * 10
+        score -= user.stages[:DEFENSE] * 10
+        score -= user.stages[:SPEED] * 10
+        if skill >= PBTrainerAI.mediumSkill
+          hasPhysicalAttack = false
+          user.eachMove do |m|
+            next if !m.physicalMove?(m.type)
+            hasPhysicalAttack = true
+            break
+          end
+          if hasPhysicalAttack
+            score += 20
+          elsif skill >= PBTrainerAI.highSkill
+            score -= 90
+          end
+        end
+        if skill >= PBTrainerAI.highSkill
+          aspeed = pbRoughStat(user, :SPEED, skill)
+          ospeed = pbRoughStat(target, :SPEED, skill)
+          score += 20 if aspeed < ospeed && aspeed * 2 > ospeed
         end
       end
     #---------------------------------------------------------------------------
@@ -974,6 +1014,26 @@ class Battle::AI
           end
         end
         if skill >= PBTrainerAI.highSkill
+          aspeed = pbRoughStat(user, :SPEED, skill)
+          ospeed = pbRoughStat(target, :SPEED, skill)
+          if aspeed < ospeed && aspeed * 2 > ospeed
+            score += 20
+          end
+        end
+      end
+    #---------------------------------------------------------------------------
+    when "RaiseUserStatDependingOnCommander1"
+      if user.statStageAtMax?(:ATTACK) &&
+         user.statStageAtMax?(:DEFENSE) &&
+         user.statStageAtMax?(:SPEED)
+        score -= 90
+      elsif user.effects[PBEffects::CommandedBy] < 0
+        score -= 90
+      else
+        commander = @battle.battlers[user.effects[PBEffects::CommandedBy]]
+        stat = [:ATTACK, :DEFENSE, :SPEED][commander.form]
+        score -= user.stages[stat] * 10
+        if skill >= PBTrainerAI.highSkill && stat == :SPEED
           aspeed = pbRoughStat(user, :SPEED, skill)
           ospeed = pbRoughStat(target, :SPEED, skill)
           if aspeed < ospeed && aspeed * 2 > ospeed
@@ -1265,6 +1325,21 @@ class Battle::AI
         score -= 90
       end
       score += 30 if @battle.field.effects[PBEffects::Gravity] > 0
+    #---------------------------------------------------------------------------
+    when "LowerTargetDefense1FlinchTarget"
+      if move.statusMove?
+        if target.pbCanLowerStatStage?(:DEFENSE, user)
+          score += target.stages[:DEFENSE] * 20
+        end
+      elsif target.stages[:DEFENSE] > 0
+        score += 20
+      end
+      score += 30
+      if skill >= PBTrainerAI.highSkill
+        score += 30 if !target.hasActiveAbility?(:INNERFOCUS) &&
+                       target.effects[PBEffects::Substitute] == 0 &&
+                       target.affectedByAdditionalEffects?
+      end
     #---------------------------------------------------------------------------
     when "LowerTargetDefense2", "LowerTargetDefense2BypassReflect", "LowerTargetDefense3"
       if move.statusMove?

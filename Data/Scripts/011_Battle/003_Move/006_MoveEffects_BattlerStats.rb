@@ -450,7 +450,7 @@ end
 
 #===============================================================================
 # Increases allies' critical hit rate, and more so for Dragon-type allies.
- # (Dragon Cheer)
+# (Dragon Cheer)
 #===============================================================================
 class Battle::Move::RaiseAlliesCriticalHitRate1Or2IfDragonType < Battle::Move
   def pbMoveFailed?(user, targets)
@@ -3089,13 +3089,11 @@ class Battle::Move::RaiseUserStatDependingOnCommander1 < Battle::Move::StatUpMov
 end
 
 #===============================================================================
-# 50% chance to lower the target's Defense by 1 stage.
-# 30% chance to make the target flinch. (Triple Arrows)
+# 50% chance to decreases the target's Defense by 1 stage. 30% chance to make
+# the target flinch. (Triple Arrows)
 #===============================================================================
 class Battle::Move::LowerTargetDefense1FlinchTarget < Battle::Move::TargetStatDownMove
-  def flinchingMove?
-    return true
-  end
+  def flinchingMove?; return true; end
 
   def initialize(battle, move)
     super
@@ -3105,20 +3103,10 @@ class Battle::Move::LowerTargetDefense1FlinchTarget < Battle::Move::TargetStatDo
   def pbAdditionalEffect(user, target)
     return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
-
-    # 50% chance to lower Defense.
     stat_chance = pbAdditionalEffectChance(user, target, 50)
-    if stat_chance > 0 && @battle.pbRandom(100) < stat_chance
-      if target.pbCanLowerStatStage?(@statDown[0], user, self)
-        target.pbLowerStatStage(@statDown[0], @statDown[1], user)
-      end
-    end
-
-    # 30% chance to flinch.
+    super if stat_chance > 0 && @battle.pbRandom(100) < stat_chance
     flinch_chance = pbAdditionalEffectChance(user, target, 30)
-    if flinch_chance > 0 && @battle.pbRandom(100) < flinch_chance
-      target.pbFlinch(user)
-    end
+    target.pbFlinch(user) if flinch_chance > 0 && @battle.pbRandom(100) < flinch_chance
   end
 end
 

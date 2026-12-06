@@ -355,6 +355,7 @@ class Battle::AI
          "DoublePowerIfUserPoisonedBurnedParalyzed",
          "DoublePowerIfTargetStatusProblem",
          "DoublePower30PercentChance",
+         "DoublePowerIfTargetStatusProblemBurnTarget",
          "DoublePowerIfTargetHPLessThanHalf",
          "DoublePowerIfAllyFaintedLastTurn",
          "DoublePowerIfTargetHasCrystalType",
@@ -387,6 +388,8 @@ class Battle::AI
          "PowerLowerWithUserHP",
          "PowerHigherWithUserFasterThanTarget",
          "PowerHigherWithTargetWeight",
+         "PowerHigherWithTimesHit",
+         "PowerHigherWithFaintedAllies",
          "ThrowUserItemAtTarget",
          "PowerDependsOnUserStockpile"
       baseDmg = move.pbBaseDamage(baseDmg, user, target)

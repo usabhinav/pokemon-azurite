@@ -53,6 +53,7 @@ class Battle
       battler.pbCureStatus
     elsif battler.pbCanRaiseStatStage?(:ACCURACY, battler)
       battler.pbRaiseStatStage(:ACCURACY, 1, battler)
+      battler.pbItemStatRestoreCheck
       battler.pbItemOnStatDropped
     else
       pbDisplay(_INTL("But nothing happened!"))

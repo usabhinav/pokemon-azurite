@@ -8015,7 +8015,7 @@ Power = 130
 Accuracy = 100
 TotalPP = 5
 Target = NearOther
-FunctionCode = RemoveTerrain
+FunctionCode = RemoveTerrainFailsIfNoTerrain
 Flags = Contact,CanProtect,CanMirrorMove,BallRolling
 Description = The user attacks while destroying the terrain. This move fails when the ground isn't a terrain.
 #-------------------------------

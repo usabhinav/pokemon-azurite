@@ -993,6 +993,7 @@ class Battle
       pbCommonAnimation("Octolock", battler)
       battler.pbLowerStatStage(:DEFENSE, 1, nil) if battler.pbCanLowerStatStage?(:DEFENSE)
       battler.pbLowerStatStage(:SPECIAL_DEFENSE, 1, nil) if battler.pbCanLowerStatStage?(:SPECIAL_DEFENSE)
+      battler.pbItemStatRestoreCheck
       battler.pbItemOnStatDropped
     end
     # Syrup Bomb
@@ -1000,6 +1001,7 @@ class Battle
       next if battler.fainted? || battler.effects[PBEffects::SyrupBomb] <= 0
       pbCommonAnimation("SyrupBomb", battler)
       battler.pbLowerStatStage(:SPEED, 1, nil) if battler.pbCanLowerStatStage?(:SPEED)
+      battler.pbItemStatRestoreCheck
       battler.pbItemOnStatDropped
       battler.effects[PBEffects::SyrupBomb] -= 1
     end
@@ -1020,6 +1022,7 @@ class Battle
       next if !battler.pbCanLowerStatStage?(stat_to_lower)
       pbDisplay(_INTL("The effect of {1}'s {2} wore off.", battler.pbThis, GameData::Item.get(z_item_used_this_round).name))
       battler.pbLowerStatStage(stat_to_lower, 1, nil)
+      battler.pbItemStatRestoreCheck
       battler.pbItemOnStatDropped
     end
     # Effects that apply to a battler that wear off after a number of rounds

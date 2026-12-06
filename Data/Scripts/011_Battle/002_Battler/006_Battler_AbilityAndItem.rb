@@ -646,8 +646,8 @@ class Battle::Battler
     end
   end
 
-  # Used for White Herb (restore lowered stats). Only called by Moody and Sticky
-  # Web, as all other stat reduction happens because of/during move usage and
+  # Used for White Herb (restore lowered stats). Only called upon switch in and
+  # in EOR, as all other stat reduction happens because of/during move usage and
   # this handler is also called at the end of each move's usage.
   # item_to_use is an item ID for Bug Bite/Pluck and Fling, and nil otherwise.
   # fling is for Fling only.

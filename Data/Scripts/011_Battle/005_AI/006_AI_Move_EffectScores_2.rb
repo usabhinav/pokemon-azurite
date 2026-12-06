@@ -192,7 +192,7 @@ class Battle::AI
         score -= 90
       end
     #---------------------------------------------------------------------------
-    when "BurnTarget"
+    when "BurnTarget", "BurnTargetAlwaysHitsInRain"
       if target.pbCanBurn?(user, false)
         score += 30
         if skill >= PBTrainerAI.highSkill

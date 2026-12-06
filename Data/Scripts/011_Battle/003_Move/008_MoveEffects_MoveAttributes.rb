@@ -683,10 +683,7 @@ end
 #===============================================================================
 class Battle::Move::DoublePowerIfTargetPoisoned < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
-    if target.poisoned? &&
-       (target.effects[PBEffects::Substitute] == 0 || ignoresSubstitute?(user))
-      baseDmg *= 2
-    end
+    baseDmg *= 2 if target.poisoned?
     return baseDmg
   end
 end
@@ -719,10 +716,7 @@ end
 #===============================================================================
 class Battle::Move::DoublePowerIfTargetStatusProblem < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
-    if target.pbHasAnyStatus? &&
-       (target.effects[PBEffects::Substitute] == 0 || ignoresSubstitute?(user))
-      baseDmg *= 2
-    end
+    baseDmg *= 2 if target.pbHasAnyStatus?
     return baseDmg
   end
 end
@@ -2076,8 +2070,7 @@ end
 #===============================================================================
 class Battle::Move::PowerHigherWithTimesHit < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
-    baseDmg *= 1 + [@battle.hitsTakenCounts[user.idxOwnSide][user.pokemonIndex], 6].min
-    return baseDmg
+    return baseDmg * (1 + [@battle.hitsTakenCounts[user.idxOwnSide][user.pokemonIndex], 6].min)
   end
 end
 
@@ -2087,8 +2080,7 @@ end
 #===============================================================================
 class Battle::Move::PowerHigherWithFaintedAllies < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
-    baseDmg *= 1 + [@battle.sideFaintCounts[user.idxOwnSide], 100].min
-    return baseDmg
+    return baseDmg * (1 + [@battle.sideFaintCounts[user.idxOwnSide], 100].min)
   end
 end
 
@@ -2140,10 +2132,7 @@ end
 #===============================================================================
 class Battle::Move::DoublePowerIfTargetPoisonedPoisonTarget < Battle::Move::PoisonTarget
   def pbBaseDamage(baseDmg, user, target)
-    if target.poisoned? &&
-       (target.effects[PBEffects::Substitute] == 0 || ignoresSubstitute?(user))
-      baseDmg *= 2
-    end
+    baseDmg *= 2 target.poisoned?
     return baseDmg
   end
 end
@@ -2154,10 +2143,7 @@ end
 #===============================================================================
 class Battle::Move::DoublePowerIfTargetStatusProblemBurnTarget < Battle::Move::BurnTarget
   def pbBaseDamage(baseDmg, user, target)
-    if target.pbHasAnyStatus? &&
-       (target.effects[PBEffects::Substitute] == 0 || ignoresSubstitute?(user))
-      baseDmg *= 2
-    end
+    baseDmg *= 2 if target.pbHasAnyStatus?
     return baseDmg
   end
 end

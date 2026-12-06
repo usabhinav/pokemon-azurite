@@ -26,6 +26,7 @@ class Battle
     if pbAllFainted?(0) && pbAllFainted?(1)
       if @rules["drawclause"]   # NOTE: Also includes Life Orb (not implemented)
         if !(move && ["HealUserByHalfOfDamageDone",
+                      "HealUserByHalfOfDamageDoneBurnTarget",
                       "HealUserByHalfOfDamageDoneIfTargetAsleep",
                       "HealUserByThreeQuartersOfDamageDone",
                       "HealUserByHalfOfDamageDoneAndBoostPower10Healing10PercentPerStatBoostOnTarget",

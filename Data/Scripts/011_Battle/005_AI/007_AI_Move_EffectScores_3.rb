@@ -100,12 +100,19 @@ class Battle::AI
     when "PowerHigherAndAccuracyHigherInSunlight", "PowerHigherWithSunnyWeather"
       score += 30 if [:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL)
     #---------------------------------------------------------------------------
+    when "PowerHigherWithTimesHit"
+    #---------------------------------------------------------------------------
+    when "PowerHigherWithFaintedAllies"
+      score += (5 * @battle.pbParty(user.index).count {|pokemon| pokemon.fainted?})
+    #---------------------------------------------------------------------------
     when "PowerHigherIfTargetActedElseStartReduceIncomingDamage"
       # No clear indicator to know when to use this move.
     #---------------------------------------------------------------------------
     when "RandomPowerDoublePowerIfTargetUnderground"
     #---------------------------------------------------------------------------
     when "DoublePower30PercentChance"
+    #---------------------------------------------------------------------------
+    when "DoublePowerIfTargetStatusProblemBurnTarget"
     #---------------------------------------------------------------------------
     when "DoublePowerIfTargetHPLessThanHalf"
     #---------------------------------------------------------------------------
@@ -380,6 +387,9 @@ class Battle::AI
       # HP, they would make themselves even closer to being KO'd.
       score -= 40
     #---------------------------------------------------------------------------
+    when "RecoilHalfOfTotalHP"
+      score -= 40
+    #---------------------------------------------------------------------------
     when "Recoil30PercentUnlessHitByContactMoveThenPowerHigherBy50PercentAndNoRecoil"
       score -= 30
     #---------------------------------------------------------------------------
@@ -448,6 +458,8 @@ class Battle::AI
     when "IgnoreTargetDefSpDefEvaStatStages", "IgnoreTargetStatStagesNormalEffectiveAgainstFairy"
     #---------------------------------------------------------------------------
     when "TypeIsUserFirstType"
+    #---------------------------------------------------------------------------
+    when "TypeDependsOnUserOgerponForm"
     #---------------------------------------------------------------------------
     when "TypeDependsOnUserIVs"
     #---------------------------------------------------------------------------
@@ -786,7 +798,7 @@ class Battle::AI
         score += (user.totalhp - user.hp) * 50 / user.totalhp
       end
     #---------------------------------------------------------------------------
-    when "HealUserByHalfOfDamageDone"
+    when "HealUserByHalfOfDamageDone", "HealUserByHalfOfDamageDoneBurnTarget"
       if skill >= PBTrainerAI.highSkill && target.hasActiveAbility?(:LIQUIDOOZE)
         score -= 70
       elsif user.hp <= user.totalhp / 2

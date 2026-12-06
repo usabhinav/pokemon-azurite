@@ -127,6 +127,8 @@ module Battle::DebugVariables
     PBEffects::StockpileDef   => { name: "Def stages gained by Stockpile (0-12)",           default: 0, max: 12 },
     PBEffects::StockpileSpDef => { name: "Sp. Def stages gained by Stockpile (0-12)",       default: 0, max: 12 },
     PBEffects::Substitute     => { name: "Substitute's HP",                                 default: 0, max: 999 },
+    PBEffects::SyrupBomb      => { name: "Syrup Bomb number of rounds remaining",           default: 0},
+    PBEffects::SyrupBombUser  => { name: "Battler that used Syrup Bomb on self",            default: -1},   # Battler index
     PBEffects::TarShot        => { name: "Tar Shot weakening self to Fire",                 default: false },
     PBEffects::Taunt          => { name: "Taunt number of rounds remaining",                default: 0 },
     PBEffects::Telekinesis    => { name: "Telekinesis number of rounds remaining",          default: 0 },

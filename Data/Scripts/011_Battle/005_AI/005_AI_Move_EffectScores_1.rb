@@ -138,6 +138,8 @@ class Battle::AI
       score -= 90 if @battle.field.terrain == :Sticky
     #---------------------------------------------------------------------------
     when "RemoveTerrain"
+    #---------------------------------------------------------------------------
+    when "RemoveTerrainFailsIfNoTerrain"
       score -= 100 if @battle.field.terrain == :None
     #---------------------------------------------------------------------------
     when "AddSpikesToFoeSide"
@@ -1176,6 +1178,8 @@ class Battle::AI
         score += 30
       end
     #---------------------------------------------------------------------------
+    when "RaiseTargetAtk2LowerTargetDef2"
+    #---------------------------------------------------------------------------
     when "RaiseTargetSpDef1"
       if target.statStageAtMax?(:SPECIAL_DEFENSE)
         score -= 90
@@ -1465,7 +1469,7 @@ class Battle::AI
         score += 20 if target.stages[:SPECIAL_DEFENSE] > 0
       end
     #---------------------------------------------------------------------------
-    when "LowerTargetSpeed1", "LowerTargetSpeed1WeakerInGrassyTerrain"
+    when "LowerTargetSpeed1", "LowerTargetSpeed1WeakerInGrassyTerrain", "LowerTargetSpeed1AlwaysHitsInRain"
       if move.statusMove?
         if target.pbCanLowerStatStage?(:SPEED, user)
           score += target.stages[:SPEED] * 10
@@ -1510,6 +1514,13 @@ class Battle::AI
       else
         score += 10 if user.turnCount == 0
         score += 30 if target.stages[:SPEED] > 0
+      end
+    #---------------------------------------------------------------------------
+    when "StartSyrupBombTarget"
+      if !target.affectedByAdditionalEffects? || target.effects[PBEffects::SyrupBomb] > 0
+        score -= 90
+      elsif user.turnCount == 0
+        score += 60
       end
     #---------------------------------------------------------------------------
     when "LowerTargetAccuracy1", "LowerTargetAccuracy2", "LowerTargetAccuracy3", "LowerTargetAccuracy2AndLowerUserEvasion1"

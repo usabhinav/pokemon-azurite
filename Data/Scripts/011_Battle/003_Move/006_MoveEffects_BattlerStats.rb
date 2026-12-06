@@ -1588,7 +1588,7 @@ class Battle::Move::StartSyrupBombTarget < Battle::Move
 end
 
 #===============================================================================
-# Decreases the target's Speed by 3 stages.
+# Decreases the target's Speed by 3 stages. (Cotton Spore, Scary Face, String Shot)
 #===============================================================================
 class Battle::Move::LowerTargetSpeed3 < Battle::Move::TargetStatDownMove
   def initialize(battle, move)
@@ -2929,7 +2929,7 @@ end
 #===============================================================================
 class Battle::Move::LowerTargetSpeed1AlwaysHitsInRain < Battle::Move::LowerTargetSpeed1
   def pbBaseAccuracy(user, target)
-    return 0 if [:Rain, :HeavyRain].include?(target.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
+    return 0 if [:Rain, :HeavyRain, :Thunderstorm].include?(target.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
     return super
   end
 end

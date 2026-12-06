@@ -419,6 +419,8 @@ class Battle
         Battle::ItemEffects.triggerOnSwitchInDelayed(b.item, b, self)
       end
     end
+    # White Herb
+    pbPriority(true).each { |b| b.pbItemStatRestoreCheck }
     # Opportunist, Mirror Herb
     checkStatChangeResponses
     # Check for triggering of Emergency Exit/Wimp Out/Eject Pack (only one will

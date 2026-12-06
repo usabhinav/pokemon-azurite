@@ -449,8 +449,7 @@ class Battle::Move::RaiseUserCriticalHitRate2 < Battle::Move
 end
 
 #===============================================================================
-# Increases allies' critical hit rate, and more so for Dragon-type allies.
-# (Dragon Cheer)
+# Increases the allies' critical hit rates. (Dragon Cheer)
 #===============================================================================
 class Battle::Move::RaiseAlliesCriticalHitRate1Or2IfDragonType < Battle::Move
   def pbMoveFailed?(user, targets)

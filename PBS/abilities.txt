@@ -1925,3 +1925,7 @@ Description = Boosts the power of the Pokémon’s Fire-type moves by 50%.
 [SPICYSPRAY]
 Name = Spicy Spray
 Description = When the Pokémon takes damage from a move, it burns the attacker.
+#-------------------------------
+[SPECIALORDER]
+Name = Special Order
+Description = When the Pokémon enters a battle, its Sp. Atk stat is raised by 1 stage.

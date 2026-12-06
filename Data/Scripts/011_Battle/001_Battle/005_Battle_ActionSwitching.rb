@@ -51,7 +51,10 @@ class Battle
     end
     # Check whether battler can switch out
     battler = @battlers[idxBattler]
-    return false if battler.effects[PBEffects::Commanding] >= 0 || battler.effects[PBEffects::CommandedBy] >= 0
+    if battler.effects[PBEffects::Commanding] >= 0 || battler.effects[PBEffects::CommandedBy] >= 0
+      partyScene&.pbDisplay(_INTL("{1} can't be switched out!", battler.pbThis))
+      return false
+    end
     return true if battler.fainted?
     # Unstable
     return true if battler.hasActiveAbility?(:UNSTABLE)

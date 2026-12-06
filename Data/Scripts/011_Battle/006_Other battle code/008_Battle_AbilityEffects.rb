@@ -5859,6 +5859,13 @@ Battle::AbilityEffects::OnSwitchIn.add(:SUPERSWEETSYRUP,
   }
 )
 
+Battle::AbilityEffects::OnSwitchIn.add(:SPECIALORDER,
+  proc { |ability, battler, battle, switch_in|
+    next if battler.abilityUsedOnce?
+    battler.pbRaiseStatStageByAbility(:SPECIAL_ATTACK, 1, battler)
+  }
+)
+
 Battle::AbilityEffects::OnSwitchIn.add(:SUPREMEOVERLORD,
   proc { |ability, battler, battle, switch_in|
     battler.effects[PBEffects::SupremeOverlord] = [battle.sideFaintCounts[battler.idxOwnSide], 5].min

@@ -760,6 +760,10 @@ class Battle::AI
            move.function != "UseTargetDefenseInsteadOfTargetSpDef"   # Psyshock
           multipliers[:defense_multiplier] *= 1.5
         end
+      when :Snowstorm
+        if target.pbHasType?(:ICE) && (move.physicalMove?(type) || move.function == "UseTargetDefenseInsteadOfTargetSpDef") && move.function != "UseTargetSpDefInsteadOfTargetDefense"
+          multipliers[:defense_multiplier] *= 1.5
+        end
       end
     end
     # Critical hits - n/a

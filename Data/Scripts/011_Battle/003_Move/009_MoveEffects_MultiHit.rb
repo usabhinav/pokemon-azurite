@@ -105,9 +105,7 @@ end
 # Hits 3 times in a row. If each hit could be a critical hit, it will definitely
 # be a critical hit. (Surging Strikes)
 #===============================================================================
-class Battle::Move::HitThreeTimesAlwaysCriticalHit < Battle::Move
-  def multiHitMove?;                   return true; end
-  def pbNumHits(user, targets);        return 3;    end
+class Battle::Move::HitThreeTimesAlwaysCriticalHit < Battle::Move::HitThreeTimes
   def pbCritialOverride(user, target); return 1;    end
 end
 

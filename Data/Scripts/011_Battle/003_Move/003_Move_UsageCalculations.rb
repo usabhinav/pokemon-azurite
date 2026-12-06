@@ -634,7 +634,7 @@ class Battle::Move
         multipliers[:defense_multiplier] *= 1.5
       end
     when :Snowstorm
-      if target.pbHasType?(:ICE) && pbPhysicalMove?(user)
+      if target.pbHasType?(:ICE) && (pbPhysicalMove?(user) || @function_code == "UseTargetDefenseInsteadOfTargetSpDef") && @function != "UseTargetSpDefInsteadOfTargetDefense"
         multipliers[:defense_multiplier] *= 1.5
       end
     end

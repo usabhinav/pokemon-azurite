@@ -125,7 +125,7 @@ class Battle::Battler
       @effects[PBEffects::PerishSong]        = 0
       @effects[PBEffects::PerishSongUser]    = -1
       @effects[PBEffects::PowerTrick]        = false
-      @effects[PBEffects::Substitute]        = 0
+      @effects[PBEffects::Substitute]        = 0 if !@effects[PBEffects::ShedTail]
       @effects[PBEffects::Telekinesis]       = 0
       @effects[PBEffects::AirSupportTurnCount] = 0
     end

@@ -350,6 +350,7 @@ class Battle::AI
     when "DoublePowerIfTargetInSky",
          "FlinchTargetDoublePowerIfTargetInSky",
          "DoublePowerIfTargetPoisoned",
+         "DoublePowerIfTargetPoisonedPoisonTarget",
          "DoublePowerIfTargetParalyzedCureTarget",
          "DoublePowerIfTargetAsleepCureTarget",
          "DoublePowerIfUserPoisonedBurnedParalyzed",
@@ -364,6 +365,8 @@ class Battle::AI
          "DoublePowerIfTargetSharesTypeWithUser",
          "DoublePowerIfTargetIsAirborne",
          "DoublePowerIfTargetEvasionRaised",
+         "DoublePowerInElectricTerrain",
+         "IncreasePowerInElectricTerrain",
          "TypeAndPowerDependOnWeather",
          "PowerHigherWithUserHappiness",
          "PowerLowerWithUserHappiness",
@@ -445,6 +448,14 @@ class Battle::AI
         baseDmg *= 12
       else
         baseDmg = (baseDmg * 63 / 7).floor   # Average damage dealt
+      end
+    when "HitTenTimes"
+      if user.hasActiveAbility?(:SKILLLINK)
+        baseDmg *= 10
+      elsif user.hasActiveItem?(:LOADEDDICE)
+        baseDmg = (baseDmg * 49 / 6).floor   # Average damage dealt
+      else
+        baseDmg = (baseDmg * 55 / 10).floor   # Average damage dealt
       end
     when "HitOncePerUserTeamMember"   # Beat Up
       mult = 0

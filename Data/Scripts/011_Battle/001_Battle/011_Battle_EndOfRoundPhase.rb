@@ -536,7 +536,7 @@ class Battle
     }
     # Heal Block
     pbEORCountDownBattlerEffect(priority, PBEffects::HealBlock) { |battler|
-      pbDisplay(_INTL("{1}'s Heal Block wore off!", battler.pbThis))
+      pbDisplay(_INTL("{1} is no longer prevented from healing!", battler.pbThis))
     }
     # Embargo
     pbEORCountDownBattlerEffect(priority, PBEffects::Embargo) { |battler|

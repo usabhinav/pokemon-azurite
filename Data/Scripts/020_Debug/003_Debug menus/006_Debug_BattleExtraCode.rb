@@ -58,6 +58,7 @@ module Battle::DebugVariables
     PBEffects::FuryCutter     => { name: "Fury Cutter power multiplier 2**x (0-4)",         default: 0, max: 4 },
     PBEffects::GastroAcid     => { name: "Gastro Acid is negating self's ability",          default: false },
 #    PBEffects::GemConsumed - only applies during use of move, not suitable for setting via debug
+    PBEffects::GigatonHammer  => { name: "Gigaton Hammer/Blood Moon is the last used move", default: false},
     PBEffects::GoldenSpin     => { name: "Golden Spin number of rounds remaining",          default: 0 },
     PBEffects::Grudge         => { name: "Grudge will apply if self faints",                default: false },
     PBEffects::HealBlock      => { name: "Heal Block number of rounds remaining",           default: 0 },
@@ -115,6 +116,8 @@ module Battle::DebugVariables
     PBEffects::RingingRing    => { name: "Taking Ringing Ring damage",                      default: false },
     PBEffects::Rollout        => { name: "Rollout rounds remaining (lower=stronger)",       default: 0 },
     PBEffects::Roost          => { name: "Roost removing Flying type this round",           default: false },
+    PBEffects::SaltCure       => { name: "Salt Cure applies (takes damage each round)",     default: false },
+#    PBEffects::ShedTail - only applies while switching with Shed Tail, not suitable for setting via debug
 #    PBEffects::ShellTrap - only applies to use of specific move, not suitable for setting via debug
     PBEffects::SilkTrap       => {name: "Silk Trap applies this round",                    default: false},
 #    PBEffects::SkyDrop - only applies to use of specific move, not suitable for setting via debug

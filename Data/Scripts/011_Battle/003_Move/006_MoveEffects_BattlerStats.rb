@@ -2962,7 +2962,8 @@ class Battle::Move::RaiseUserAtkSpAtkSpeed2LoseHalfOfTotalHP < Battle::Move::Mul
 end
 
 #===============================================================================
-# Tidy Up
+# Increases the user's Attack and Speed by 1 stage each. Removes substitutes and
+# entry hazards on both sides. (Tidy Up)
 #===============================================================================
 class Battle::Move::RaiseUserAtkSpd1RemoveEntryHazardsAndSubstitutes < Battle::Move::MultiStatUpMove
   def initialize(battle, move)
@@ -2971,6 +2972,7 @@ class Battle::Move::RaiseUserAtkSpd1RemoveEntryHazardsAndSubstitutes < Battle::M
   end
   
   def pbMoveFailed?(user, targets)
+    return false if damagingMove?
     failed = true
     2.times do |i|
       side = (i == 0) ? user.pbOwnSide : user.pbOpposingSide

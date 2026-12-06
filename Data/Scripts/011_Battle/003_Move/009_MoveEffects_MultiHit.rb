@@ -820,7 +820,8 @@ class Battle::Move::MultiTurnAttackAndRemoveScreensAndRecoil20PercentOfDamageDea
 end
 
 #===============================================================================
-# Population Bomb
+# Hits 10 times in a row. An accuracy check is performed for each hit.
+# (Population Bomb)
 #===============================================================================
 class Battle::Move::HitTenTimes < Battle::Move
   def multiHitMove?; return true; end

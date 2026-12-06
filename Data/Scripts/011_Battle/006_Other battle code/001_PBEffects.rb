@@ -203,6 +203,7 @@ module PBEffects
   CudChewBerry        = 198
   CudChewCounter      = 199
   AllySwitchRate      = 200
+  ShedTail            = 201
 
   #=============================================================================
   # These effects apply to a battler position

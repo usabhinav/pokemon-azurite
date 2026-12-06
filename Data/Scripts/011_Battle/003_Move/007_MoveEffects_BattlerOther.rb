@@ -110,15 +110,16 @@ class Battle::Move::PoisonTarget < Battle::Move
 end
 
 #===============================================================================
-# Mortal Spin
+# Poisons the target. Removes trapping moves, entry hazards and Leech Seed on
+# user/user's side. (Mortal Spin)
 #===============================================================================
 class Battle::Move::PoisonTargetRemoveUserBindingAndEntryHazards < Battle::Move::PoisonTarget
   def pbEffectAfterAllHits(user, target)
-    return if target.damageState.unaffected
+    return if user.fainted? || target.damageState.unaffected
     if user.effects[PBEffects::Trapping] > 0
       trapMove = GameData::Move.get(user.effects[PBEffects::TrappingMove]).name
       trapUser = @battle.battlers[user.effects[PBEffects::TrappingUser]]
-      @battle.pbDisplay(_INTL("{1} got free of {2}'s {3}!", user.pbThis, trapUser.pbThis(true), trapMove))
+      @battle.pbDisplay(_INTL("{1} got free of {2} {3}!", user.pbThis, trapUser.pbOfThis(true), trapMove))
       user.effects[PBEffects::Trapping]     = 0
       user.effects[PBEffects::TrappingMove] = nil
       user.effects[PBEffects::TrappingUser] = -1
@@ -130,10 +131,6 @@ class Battle::Move::PoisonTargetRemoveUserBindingAndEntryHazards < Battle::Move:
     if user.pbOwnSide.effects[PBEffects::StealthRock]
       user.pbOwnSide.effects[PBEffects::StealthRock] = false
       @battle.pbDisplay(_INTL("{1} blew away stealth rocks!", user.pbThis))
-    end
-    if defined?(PBEffects::Steelsurge) && user.pbOwnSide.effects[PBEffects::Steelsurge]
-      user.pbOwnSide.effects[PBEffects::Steelsurge] = false
-      @battle.pbDisplay(_INTL("{1} blew away the pointed steel!", user.pbThis))
     end
     if user.pbOwnSide.effects[PBEffects::Spikes] > 0
       user.pbOwnSide.effects[PBEffects::Spikes] = 0
@@ -2594,13 +2591,15 @@ end
 # User and user's allies copy target's ability. (Doodle)
 #===============================================================================
 class Battle::Move::SetUserAndAlliesAbilityToTargetAbility < Battle::Move
-  def ignoresSubstitute?(user)
-    return true
+  def ignoresSubstitute?(user); return true; end
+
+  def pbDetermineValidTargets(user)
+    @valid_targets = [user] + user.allAllies
+    @valid_targets.delete_if { |battler| battler.unlosableAbility? }
   end
 
   def pbMoveFailed?(user, targets)
-    @valid_targets = [user] + user.allAllies
-    @valid_targets.delete_if { |battler| battler.unlosableAbility? }
+    pbDetermineValidTargets(user)
     if @valid_targets.empty?
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
@@ -2613,13 +2612,11 @@ class Battle::Move::SetUserAndAlliesAbilityToTargetAbility < Battle::Move
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
       return true
     end
-
     @valid_targets.delete_if { |battler| battler.ability_id == target.ability_id }
     if @valid_targets.empty?
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
       return true
     end
-
     if target.ungainableAbility? ||
        [:HADRONENGINE, :ORICHALCUMPULSE].include?(target.ability_id)
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
@@ -2641,11 +2638,7 @@ class Battle::Move::SetUserAndAlliesAbilityToTargetAbility < Battle::Move
       @battle.pbHideAbilitySplash(battler)
     end
     # Effects after abilities were changed
-    @valid_targets.each do |battler|
-      battler.pbOnLosingAbility(old_abils[battler.index])
-    end
-    @valid_targets.each do |battler|
-      battler.pbTriggerAbilityOnGainingIt
-    end
+    @valid_targets.each { |battler| battler.pbOnLosingAbility(old_abils[battler.index]) }
+    @valid_targets.each { |battler| battler.pbTriggerAbilityOnGainingIt }
   end
 end

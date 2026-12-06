@@ -5861,7 +5861,6 @@ Battle::AbilityEffects::OnSwitchIn.add(:SUPERSWEETSYRUP,
 
 Battle::AbilityEffects::OnSwitchIn.add(:SPECIALORDER,
   proc { |ability, battler, battle, switch_in|
-    next if battler.abilityUsedOnce?
     battler.pbRaiseStatStageByAbility(:SPECIAL_ATTACK, 1, battler)
   }
 )

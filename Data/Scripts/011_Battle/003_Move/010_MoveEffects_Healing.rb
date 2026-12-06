@@ -1146,7 +1146,6 @@ class Battle::Move::RevivePokemonToHalfHP < Battle::Move
         break
       end
     end
-
     return if !pkmn
     pkmn.hp = (pkmn.totalhp / 2).floor
     pkmn.hp = 1 if pkmn.hp <= 0

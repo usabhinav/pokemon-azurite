@@ -2089,7 +2089,7 @@ end
 #===============================================================================
 class Battle::Move::IncreasePowerInElectricTerrain < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
-    baseDmg *= 1.5 if @battle.field.terrain == :Electric && target.affectedByTerrain?
+    baseDmg = (baseDmg * 1.5).floor if @battle.field.terrain == :Electric && target.affectedByTerrain?
     return baseDmg
   end
 end

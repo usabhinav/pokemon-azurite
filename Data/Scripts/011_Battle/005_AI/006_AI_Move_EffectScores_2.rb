@@ -61,6 +61,33 @@ class Battle::AI
         score -= 90 if move.statusMove?
       end
     #---------------------------------------------------------------------------
+    when "PoisonTargetRemoveUserBindingAndEntryHazards"
+      if target.pbCanPoison?(user, false)
+        score += 30
+        if skill >= PBTrainerAI.mediumSkill
+          score += 30 if target.hp <= target.totalhp / 4
+          score += 50 if target.hp <= target.totalhp / 8
+          score -= 40 if target.effects[PBEffects::Yawn] > 0
+          score += 30 if user.hasActiveAbility?(:POISONPUPPETEER)
+        end
+        if skill >= PBTrainerAI.highSkill
+          score += 10 if pbRoughStat(target, :DEFENSE, skill) > 100
+          score += 10 if pbRoughStat(target, :SPECIAL_DEFENSE, skill) > 100
+          score -= 40 if target.hasActiveAbility?([:GUTS, :MARVELSCALE, :TOXICBOOST])
+        end
+      end
+      score += 30 if user.effects[PBEffects::Trapping] > 0
+      score += 30 if user.effects[PBEffects::LeechSeed] >= 0
+      if @battle.pbAbleNonActiveCount(user.idxOwnSide) > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::Spikes] > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::ToxicSpikes] > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::VoltSpikes] > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::ChargedSpikes]
+        score += 80 if user.pbOwnSide.effects[PBEffects::BubbleTrap] > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::StealthRock]
+        score += 80 if user.pbOwnSide.effects[PBEffects::AsteroidBelt] > 0
+      end
+    #---------------------------------------------------------------------------
     when "PoisonTargetLowerTargetSpeed1"
       if !target.pbCanPoison?(user, false) && !target.pbCanLowerStatStage?(:SPEED, user)
         score -= 90
@@ -253,7 +280,7 @@ class Battle::AI
         score -= 90 if move.statusMove?
       end
     #---------------------------------------------------------------------------
-    when "ParalyzeBurnOrFreezeTarget", "BurnOrFreezeTarget"
+    when "ParalyzeBurnOrFreezeTarget", "PoisonParalyzeOrSleepTarget", "BurnOrFreezeTarget"
       score += 30 if target.status == :NONE
     #---------------------------------------------------------------------------
     when "GiveUserStatusToTarget"
@@ -669,6 +696,24 @@ class Battle::AI
       if skill >= PBTrainerAI.mediumSkill
         if !target.ability || user.ability == target.ability ||
            user.unlosableAbility? ||
+           [:FLOWERGIFT, :FORECAST, :ILLUSION, :IMPOSTER, :MULTITYPE, :RKSSYSTEM,
+            :TRACE, :WONDERGUARD, :ZENMODE].include?(target.ability_id)
+          score -= 90
+        end
+      end
+      if skill >= PBTrainerAI.highSkill
+        if target.ability == :TRUANT && user.opposes?(target)
+          score -= 90
+        elsif target.ability == :SLOWSTART && user.opposes?(target)
+          score -= 90
+        end
+      end
+    #---------------------------------------------------------------------------
+    when "SetUserAndAlliesAbilityToTargetAbility"
+      score -= 40   # don't prefer this move
+      if skill >= PBTrainerAI.mediumSkill
+        if !target.ability || (user.ability == target.ability && user.allAllies.all? { |b| b.ability == target.ability }) ||
+           (user.unlosableAbility? && user.allAllies.all? { |b| b.unlosableAbility? }) ||
            [:FLOWERGIFT, :FORECAST, :ILLUSION, :IMPOSTER, :MULTITYPE, :RKSSYSTEM,
             :TRACE, :WONDERGUARD, :ZENMODE].include?(target.ability_id)
           score -= 90

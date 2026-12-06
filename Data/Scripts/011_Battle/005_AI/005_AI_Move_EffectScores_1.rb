@@ -120,6 +120,14 @@ class Battle::AI
         score -= 90 unless move.damagingMove?
       end
     #---------------------------------------------------------------------------
+    when "StartSnowstormWeather"
+      if @battle.pbCheckGlobalAbility(:AIRLOCK) ||
+         @battle.pbCheckGlobalAbility(:CLOUDNINE)
+        score -= 90 unless move.damagingMove?
+      elsif @battle.field.weather == :Snowstorm
+        score -= 90 unless move.damagingMove?
+      end
+    #---------------------------------------------------------------------------
     when "StartElectricTerrain"
     #---------------------------------------------------------------------------
     when "StartGrassyTerrain"
@@ -231,6 +239,32 @@ class Battle::AI
         score -= 90
       elsif user.hp <= user.totalhp / 4
         score -= 90
+      end
+    #---------------------------------------------------------------------------
+    when "UserMakeSubstituteSwitchOutUser"
+      substitute_failed = user.effects[PBEffects::Substitute] > 0 || user.hp <= user.totalhp / 4
+      switch_failed = (!@battle.pbCanChooseNonActive?(user.index) ||
+                      user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0 ||
+                      @battle.pbTeamAbleNonActiveCount(user.index) > 1)   # Don't switch in ace
+      if substitute_failed && switch_failed
+        score -= 100
+      elsif !switch_failed
+        score += 40 if user.effects[PBEffects::Confusion] > 0
+        total = 0
+        GameData::Stat.each_battle { |s| total += user.stages[s.id] }
+        if total <= 0 || user.turnCount == 0
+          score += 60
+        else
+          score -= total * 10
+          # special case: user has no damaging moves
+          hasDamagingMove = false
+          user.eachMove do |m|
+            next if !m.damagingMove?
+            hasDamagingMove = true
+            break
+          end
+          score += 75 if !hasDamagingMove
+        end
       end
     #---------------------------------------------------------------------------
     when "RemoveUserBindingAndEntryHazards"
@@ -414,6 +448,36 @@ class Battle::AI
           elsif skill >= PBTrainerAI.highSkill
             score -= 90
           end
+        end
+      end
+    #---------------------------------------------------------------------------
+    when "RaiseUserAtkSpAtkSpeed2LoseHalfOfTotalHP"
+      if (user.statStageAtMax?(:ATTACK) &&
+         user.statStageAtMax?(:SPECIAL_ATTACK) &&
+         user.statStageAtMax?(:SPEED)) ||
+         user.hp <= user.totalhp / 2
+        score -= 90
+      else
+        score -= user.stages[:ATTACK] * 20
+        score -= user.stages[:SPECIAL_ATTACK] * 20
+        score -= user.stages[:SPEED] * 20
+        if skill >= PBTrainerAI.mediumSkill
+          hasAnyAttack = false
+          user.eachMove do |m|
+            next if m.statusMove?
+            hasAnyAttack = true
+            break
+          end
+          if hasAnyAttack
+            score += 20
+          elsif skill >= PBTrainerAI.highSkill
+            score -= 90
+          end
+        end
+        if skill >= PBTrainerAI.highSkill
+          aspeed = pbRoughStat(user, :SPEED, skill)
+          ospeed = pbRoughStat(target, :SPEED, skill)
+          score += 20 if aspeed < ospeed && aspeed * 2 > ospeed
         end
       end
     #---------------------------------------------------------------------------

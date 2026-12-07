@@ -871,6 +871,9 @@ class Battle::AI
         score += 20 if target.hasActiveItem?(:AIRBALLOON)
       end
     #---------------------------------------------------------------------------
+    when "StartSaltCureTarget"
+      score -= 90 if !target.affectedByAdditionalEffects?
+    #---------------------------------------------------------------------------
     when "TransformUserIntoTarget"
       score -= 70
     #---------------------------------------------------------------------------

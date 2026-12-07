@@ -60,7 +60,7 @@ class Battle::AI
       # Score modifier can be between -20 and +20
       score += 20 * (1 - (((user.hp.to_f / user.totalhp) * 2).ceil))
     #---------------------------------------------------------------------------
-    when "PowerHigherWithTargetHP"
+    when "PowerHigherWithTargetHP", "PowerHigherWithTargetHP100"
     #---------------------------------------------------------------------------
     when "PowerHigherWithUserHappiness"
     #---------------------------------------------------------------------------
@@ -155,7 +155,9 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "DoublePowerIfTargetInSky"
     #---------------------------------------------------------------------------
-    when "DoublePowerInElectricTerrain", "IncreasePowerInElectricTerrain"
+    when "IncreasePowerInSun", "IncreasePowerInElectricTerrain"
+    #---------------------------------------------------------------------------
+    when "DoublePowerInElectricTerrain"
       score += 40 if @battle.field.terrain == :Electric && target.affectedByTerrain?
     #---------------------------------------------------------------------------
     when "DoublePowerIfUserLastMoveFailed"
@@ -543,7 +545,7 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "HitTwoTimesTargetThenTargetAlly"
     #---------------------------------------------------------------------------
-    when "HitThreeTimesPowersUpWithEachHit"
+    when "HitThreeTimes", "HitThreeTimesPowersUpWithEachHit"
     #---------------------------------------------------------------------------
     when "HitThreeTimesAlwaysCriticalHit"
       if skill >= PBTrainerAI.highSkill

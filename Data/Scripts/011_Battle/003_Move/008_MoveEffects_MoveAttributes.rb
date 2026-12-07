@@ -304,7 +304,7 @@ end
 #===============================================================================
 # Power increases with the target's HP. (Hard Press)
 #===============================================================================
-class Battle::Move::PowerHigherWithTargetHP < Battle::Move
+class Battle::Move::PowerHigherWithTargetHP100 < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
     return [100 * target.hp / target.totalhp, 1].max
   end

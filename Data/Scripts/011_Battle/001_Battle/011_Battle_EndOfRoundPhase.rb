@@ -385,9 +385,9 @@ class Battle
       next if !battler.effects[PBEffects::SaltCure] || !battler.takesIndirectDamage?
       pbCommonAnimation("SaltCure", battler)
       fraction = (battler.pbHasType?(:STEEL) || battler.pbHasType?(:WATER)) ? 4 : 8
-      battler.pbTakeEffectDamage(battler.totalhp / fraction) { |hp_lost|
+      battler.pbTakeEffectDamage(battler.totalhp / fraction) do |hp_lost|
         pbDisplay(_INTL("{1} is hurt by Salt Cure!", battler.pbThis))
-      }
+      end
     end
     # Scorching Coat
     priority.each do |b|

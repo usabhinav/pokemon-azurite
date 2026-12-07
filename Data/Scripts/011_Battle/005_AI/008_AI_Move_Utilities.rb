@@ -366,6 +366,7 @@ class Battle::AI
          "DoublePowerIfTargetIsAirborne",
          "DoublePowerIfTargetEvasionRaised",
          "DoublePowerInElectricTerrain",
+         "IncreasePowerInSun",
          "IncreasePowerInElectricTerrain",
          "TypeAndPowerDependOnWeather",
          "PowerHigherWithUserHappiness",
@@ -373,6 +374,7 @@ class Battle::AI
          "PowerHigherWithUserHP",
          "PowerLowerWithUserHPByPercent",
          "PowerHigherWithTargetHP",
+         "PowerHigherWithTargetHP100",
          "PowerHigherWithUserPositiveStatStages",
          "PowerHigherWithTargetPositiveStatStages",
          "TypeDependsOnUserIVs",
@@ -415,6 +417,8 @@ class Battle::AI
                       target.effects[PBEffects::Minimize]
     when "AlwaysCriticalHit", "HitTwoTimes", "HitTwoTimesPoisonTarget"   # Frost Breath, Double Kick, Twineedle
       baseDmg *= 2
+    when "HitThreeTimes"
+      baseDmg *= 3
     when "HitThreeTimesPowersUpWithEachHit"   # Triple Kick
       baseDmg *= 6   # Hits do x1, x2, x3 baseDmg in turn, for x6 in total
     when "HitTwoToFiveTimes", "HitTwoToFiveTimesAndGrantMoneyAtEndOfBattle"   # Fury Attack, Gem Shots
@@ -752,7 +756,7 @@ class Battle::AI
     end
     # Weather
     if skill >= PBTrainerAI.mediumSkill
-      weather_type = user.effectiveWeather
+      weather_type = target.effectiveWeather
       weather_type = :Sun if user.hasActiveAbility?(:MEGASOL)
       case weather_type
       when :Sun, :HarshSun
@@ -760,7 +764,12 @@ class Battle::AI
         when :FIRE
           multipliers[:final_damage_multiplier] *= 1.5
         when :WATER
-          multipliers[:final_damage_multiplier] /= 2
+          if move.function == "IncreasePowerInSun" &&
+            ([:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL))
+            multipliers[:final_damage_multiplier] *= 1.5
+          else
+            multipliers[:final_damage_multiplier] /= 2
+          end
         end
       when :Rain, :HeavyRain
         case type

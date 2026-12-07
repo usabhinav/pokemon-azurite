@@ -985,11 +985,13 @@ end
 # picks up after winning the battle. (Make It Rain)
 #===============================================================================
 class Battle::Move::AddMoneyGainedFromBattleLowerUserSpAtk1 < Battle::Move::LowerUserSpAtk1
-  def pbEffectGeneral(user)
+  def pbEffectWhenDealingDamage(user, target)
+    return if @stats_lowered
     if user.pbOwnedByPlayer?
       @battle.field.effects[PBEffects::PayDay] += 5 * user.level
     end
     @battle.pbDisplay(_INTL("Coins were scattered everywhere!"))
+    super
   end
 end
 
@@ -2965,15 +2967,18 @@ end
 # Increases the user's Attack and Speed by 1 stage each. Removes substitutes and
 # entry hazards on both sides. (Tidy Up)
 #===============================================================================
-class Battle::Move::RaiseUserAtkSpd1RemoveEntryHazardsAndSubstitutes < Battle::Move::MultiStatUpMove
-  def initialize(battle, move)
-    super
-    @statUp = [:ATTACK, 1, :SPEED, 1]
-  end
-  
+class Battle::Move::RaiseUserAtkSpd1RemoveEntryHazardsAndSubstitutes < Battle::Move::RaiseUserAtkSpd1
   def pbMoveFailed?(user, targets)
     return false if damagingMove?
     failed = true
+    (@statUp.length / 2).times do |i|
+      next if !user.pbCanRaiseStatStage?(@statUp[i * 2], user, self)
+      failed = false
+      break
+    end
+    @battle.allBattlers.each do |b|
+      failed = false if b.effects[PBEffects::Substitute] > 0
+    end
     2.times do |i|
       side = (i == 0) ? user.pbOwnSide : user.pbOpposingSide
       next unless side.effects[PBEffects::Spikes] > 0 ||
@@ -2987,19 +2992,8 @@ class Battle::Move::RaiseUserAtkSpd1RemoveEntryHazardsAndSubstitutes < Battle::M
       failed = false
       break
     end
-    @battle.allBattlers.each do |b|
-      next if b.effects[PBEffects::Substitute] == 0
-        failed = false
-      break
-    end
-    failed2 = true
-    (@statUp.length / 2).times do |i|
-      next if !user.pbCanRaiseStatStage?(@statUp[i * 2], user, self)
-      failed2 = false
-      break
-    end
-    if failed && failed2
-      @battle.pbDisplay(_INTL("But it failed!", user.pbThis))
+    if failed
+      @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
     return false
@@ -3007,6 +3001,12 @@ class Battle::Move::RaiseUserAtkSpd1RemoveEntryHazardsAndSubstitutes < Battle::M
 
   def pbEffectGeneral(user)
     showMsg = false
+    @battle.allBattlers.each do |b|
+      next if b.effects[PBEffects::Substitute] == 0
+      b.effects[PBEffects::Substitute] = 0
+      showMsg = true
+      @battle.pbDisplay(_INTL("{1} substitute faded!", b.pbOfThis))
+    end
     2.times do |i|
       side = (i == 0) ? user.pbOwnSide : user.pbOpposingSide
       team = (i == 0) ? user.pbTeam(true) : user.pbOpposingTeam(true)
@@ -3030,31 +3030,26 @@ class Battle::Move::RaiseUserAtkSpd1RemoveEntryHazardsAndSubstitutes < Battle::M
         @battle.pbDisplay(_INTL("The sticky web has disappeared from the ground around {1}!", team))
         showMsg = true
       end
-    if user.pbOwnSide.effects[PBEffects::VoltSpikes] > 0
-      user.pbOwnSide.effects[PBEffects::VoltSpikes] = 0
-      @battle.pbDisplay(_INTL("{1} blew away volt spikes!", team))
+      if user.pbOwnSide.effects[PBEffects::VoltSpikes] > 0
+        user.pbOwnSide.effects[PBEffects::VoltSpikes] = 0
+        @battle.pbDisplay(_INTL("The volt spikes disappeared from the ground around {1}!", team))
         showMsg = true
-    end
-    if user.pbOwnSide.effects[PBEffects::ChargedSpikes]
-      user.pbOwnSide.effects[PBEffects::ChargedSpikes] = false
-      @battle.pbDisplay(_INTL("{1} blew away charged spikes!", team))
+      end
+      if user.pbOwnSide.effects[PBEffects::ChargedSpikes]
+        user.pbOwnSide.effects[PBEffects::ChargedSpikes] = false
+        @battle.pbDisplay(_INTL("The charged spikes disappeared from the ground around {1}!", team))
         showMsg = true
-    end
-    if user.pbOwnSide.effects[PBEffects::BubbleTrap] > 0
-      user.pbOwnSide.effects[PBEffects::BubbleTrap] = 0
-      @battle.pbDisplay(_INTL("{1} blew away the bubble trap!", team))
+      end
+      if user.pbOwnSide.effects[PBEffects::BubbleTrap] > 0
+        user.pbOwnSide.effects[PBEffects::BubbleTrap] = 0
+        @battle.pbDisplay(_INTL("The bubble trap disappeared from the ground around {1}!", team))
         showMsg = true
-    end
-    if user.pbOwnSide.effects[PBEffects::AsteroidBelt] > 0
-      user.pbOwnSide.effects[PBEffects::AsteroidBelt] = 0
-      @battle.pbDisplay(_INTL("{1} blew away asteroids!", team))
+      end
+      if user.pbOwnSide.effects[PBEffects::AsteroidBelt] > 0
+        user.pbOwnSide.effects[PBEffects::AsteroidBelt] = 0
+        @battle.pbDisplay(_INTL("The asteroid belt around {1} disappeared!", team))
         showMsg = true
-    end
-    end
-    @battle.allBattlers.each do |b|
-      next if b.effects[PBEffects::Substitute] == 0
-      b.effects[PBEffects::Substitute] = 0
-      showMsg = true
+      end
     end
     @battle.pbDisplay(_INTL("Tidying up complete!")) if showMsg
     super
@@ -3112,8 +3107,8 @@ class Battle::Move::LowerTargetDefense1FlinchTarget < Battle::Move::TargetStatDo
 end
 
 #===============================================================================
-# Increases the user's Sp. Attack and Sp. Defense by 1 stage each.
-# Cures the user's status condition. (Take Heart)
+# Increases the user's Sp. Attack and Sp. Defense by 1 stage each. Cures the
+# user's status condition. (Take Heart)
 #===============================================================================
 class Battle::Move::RaiseUserSpAtkSpDef1CureStatus < Battle::Move::MultiStatUpMove
   def initialize(battle, move)

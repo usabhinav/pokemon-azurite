@@ -1417,7 +1417,7 @@ Battle::ItemEffects::DamageCalcFromUser.add(:CORNERSTONEMASK,
   }
 )
 
-Battle::ItemEffects::DamageCalcFromUser.copy(:CORNERSTONEMASK, :HEARTHFLAMEEMASK, :WELLSPRINGMASK)
+Battle::ItemEffects::DamageCalcFromUser.copy(:CORNERSTONEMASK, :HEARTHFLAMEMASK, :WELLSPRINGMASK)
 
 #===============================================================================
 # DamageCalcFromTarget handlers

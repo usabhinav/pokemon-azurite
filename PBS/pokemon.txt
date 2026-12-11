@@ -22865,7 +22865,7 @@ Shape = BipedalTail
 Category = Alloy
 Pokedex = Its body resembles polished metal, and it's both lightweight and strong. The only drawback is that it rusts easily.
 Generation = 8
-Evolutions = ARCHALUDON,HoldItem,METALALLOY
+Evolutions = ARCHALUDON,Item,METALALLOY
 #-------------------------------
 [DREEPY]
 Name = Dreepy
@@ -25380,7 +25380,7 @@ FormName = Two-Segment Form
 Types = NORMAL
 BaseStats = 125,100,80,55,85,75
 GenderRatio = Female50Percent
-GrowthRate = Parabolic
+GrowthRate = Medium
 BaseExp = 182
 EVs = HP,2
 CatchRate = 45

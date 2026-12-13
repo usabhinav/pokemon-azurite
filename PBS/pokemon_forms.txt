@@ -4149,10 +4149,12 @@ Pokedex = It wanders around, carrying an old coin on its back. It survives by dr
 FormName = Artisan Form
 Pokedex = It sprinkles some of its powdery body onto food and drains the life-force from those who so much as lick it.
 Evolution = SINISTCHA,Item,MASTERPIECETEACUP
+Flags = SelectableInTeamBuilderMode
 #-------------------------------
 [SINISTCHA,1]
 FormName = Masterpiece Form
 Pokedex = The more stirring it does with the tea whisk on its head, the more energy it builds up. It does this to prepare for battle.
+Flags = SelectableInTeamBuilderMode
 #-------------------------------
 [OGERPON,1]
 FormName = Wellspring Mask

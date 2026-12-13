@@ -853,7 +853,7 @@ MultipleForms.register(:OGERPON, {
 
 MultipleForms.register(:TERAPAGOS, {
   "getFormOnLeavingBattle" => proc { |pkmn, battle, usedInBattle, endBattle|
-    next 0 if (pkmn.fainted? && pkmn.form >= 2) || endBattle
+    next 0 if endBattle || (pkmn.fainted? && pkmn.form >= 2)
   }
 })
 
@@ -876,13 +876,15 @@ MultipleForms.register(:LECHONK, {
     next pkmn.gender
   }
 })
+
 MultipleForms.copy(:LECHONK, :OINKOLOGNE)
 
 MultipleForms.register(:TANDEMAUS, {
   "getFormOnCreation" => proc { |pkmn|
-    next (rand(100) == 0) ? 1 : 0
+    next (rand(100) == 0) ? 1 : 0   # 99% form 0, 1% form 1
   }
 })
+
 MultipleForms.copy(:TANDEMAUS, :MAUSHOLD)
 
 MultipleForms.register(:SQUAWKABILLY, {
@@ -897,12 +899,16 @@ MultipleForms.register(:TATSUGIRI, {
   }
 })
 
+# NOTE: Wild Dudunsparce is always form 0.
+# NOTE: Wild Gimmighoul is always form 0.
+
 MultipleForms.register(:POLTCHAGEIST, {
   "getFormOnCreation" => proc { |pkmn|
-    next 1 if rand(100) < 10
-    next 0
+    next 1 if rand(100) < 10   # Artisan
+    next 0                     # Counterfeit
   }
 })
+
 MultipleForms.copy(:POLTCHAGEIST, :SINISTCHA)
 
 MultipleForms.register(:DIALGA, {

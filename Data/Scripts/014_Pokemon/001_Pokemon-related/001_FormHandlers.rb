@@ -493,6 +493,7 @@ MultipleForms.register(:FURFROU, {
 
 MultipleForms.register(:ESPURR, {
   "getForm" => proc { |pkmn|
+    next if pkmn.form_simple >= 2   # Don't change form number if Mega Evolved
     next pkmn.gender
   }
 })
@@ -948,10 +949,17 @@ MultipleForms.register(:RATTATA, {
   }
 })
 
-MultipleForms.copy(:RATTATA, :SANDSHREW, :VULPIX, :DIGLETT, :MEOWTH, :GEODUDE,
-                   :GRIMER, :PONYTA, :FARFETCHD, :CORSOLA, :ZIGZAGOON,
-                   :DARUMAKA, :YAMASK, :STUNFISK, :SLOWPOKE, :ARTICUNO, :ZAPDOS,
-                   :MOLTRES)
+MultipleForms.copy(
+  # Alolan forms
+  :RATTATA, :SANDSHREW, :VULPIX, :DIGLETT, :MEOWTH, :GEODUDE, :GRIMER,
+  # Galarian forms (excluding Meowth which is above)
+  :PONYTA, :SLOWPOKE, :FARFETCHD, :ARTICUNO, :ZAPDOS, :MOLTRES, :CORSOLA,
+  :ZIGZAGOON, :DARUMAKA, :YAMASK, :STUNFISK,
+  # Hisuian forms
+  :GROWLITHE, :VOLTORB, :QWILFISH, :SNEASEL, :ZORUA,
+  # Paldean forms
+  :TAUROS, :WOOPER
+)
 
 #===============================================================================
 # Regional forms

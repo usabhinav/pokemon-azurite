@@ -1254,7 +1254,8 @@ ItemHandlers::UseOnPokemon.add(:PURPLENECTAR, proc { |item, qty, pkmn, scene|
 ItemHandlers::UseOnPokemon.add(:REVEALGLASS, proc { |item, qty, pkmn, scene|
   if !pkmn.isSpecies?(:TORNADUS) &&
      !pkmn.isSpecies?(:THUNDURUS) &&
-     !pkmn.isSpecies?(:LANDORUS)
+     !pkmn.isSpecies?(:LANDORUS) &&
+     !pkmn.isSpecies?(:ENAMORUS)
     scene.pbDisplay(_INTL("It had no effect."))
     next false
   elsif pkmn.fainted?

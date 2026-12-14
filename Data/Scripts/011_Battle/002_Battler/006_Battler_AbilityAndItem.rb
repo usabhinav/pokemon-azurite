@@ -286,7 +286,7 @@ class Battle::Battler
         elsif b.primal?
           @battle.pbPrimalUnReversion(b.index)
         elsif b.isSpecies?(:GRENINJA) && b.form == 2
-          @battle.battleBond[b.index&1][b.pokemonIndex] = false
+          @battle.abilitiesUsedOnce[b.index&1][b.pokemonIndex].delete(:BATTLEBOND)
           b.pbChangeForm(1,_INTL("{1} reverted to its base form.", b.pbThis))
         elsif b.isSpecies?(:KOSURITE) && b.form == 1
           b.pbChangeForm(0,_INTL("{1} reverted to its encased form.", b.pbThis))

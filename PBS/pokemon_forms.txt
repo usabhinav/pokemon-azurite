@@ -4043,7 +4043,7 @@ Flags = SelectableInTeamBuilderMode
 #Gen 9 (non mega)
 #-------------------------------
 [URSALUNA,1]
-FormName = Bloodmoon Ursaluna
+FormName = Bloodmoon
 BaseStats = 113,70,120,52,135,65
 EVs = SPECIAL_ATTACK,3
 Abilities = MINDSEYE
@@ -4148,7 +4148,7 @@ Pokedex = It wanders around, carrying an old coin on its back. It survives by dr
 [POLTCHAGEIST,1]
 FormName = Artisan Form
 Pokedex = It sprinkles some of its powdery body onto food and drains the life-force from those who so much as lick it.
-Evolution = SINISTCHA,Item,MASTERPIECETEACUP
+Evolutions = SINISTCHA,Item,MASTERPIECETEACUP
 Flags = SelectableInTeamBuilderMode
 #-------------------------------
 [SINISTCHA,1]
@@ -4236,7 +4236,7 @@ Category = Sphere
 Pokedex = An enigmatic Pokémon that happens to bear a resemblance to a Poké Ball. When excited, it discharges the electric current it has stored in its belly.
 Generation = 8
 Flags = EggInRegion_3,InheritFormWithEverStone,SelectableInTeamBuilderMode
-Evolution = ELECTRODE,Item,LEAFSTONE
+Evolutions = ELECTRODE,Item,LEAFSTONE
 #-------------------------------
 [ELECTRODE,2]
 FormName = Hisuian
@@ -4318,7 +4318,7 @@ Category = Poison Fish
 Pokedex = After losing a territorial struggle, Wooper began living on land. The Pokémon changed over time, developing a poisonous film to protect its body.
 Generation = 9
 Flags = EggInRegion_4,InheritFormWithEverStone,SelectableInTeamBuilderMode
-Evolution = CLODSIRE,Level,20
+Evolutions = CLODSIRE,Level,20
 #-------------------------------
 [QWILFISH,1]
 FormName = Hisuian
@@ -4330,7 +4330,7 @@ Color = Black
 Pokedex = It absorbs toxins from the food it eats. The distinct purple spikes on its body are evidence of its potent poison.
 Generation = 8
 Flags = EggInRegion_3,InheritFormWithEverStone,SelectableInTeamBuilderMode
-Evolution = OVERQWIL,HasMove,BARBBARRAGE
+Evolutions = OVERQWIL,HasMove,BARBBARRAGE
 #-------------------------------
 [SNEASEL,2]
 FormName = Hisuian
@@ -4343,7 +4343,7 @@ Color = Gray
 Pokedex = Its sturdy, curved claws are ideal for traversing precipitous cliffs. From the tips of these claws drips a venom that infiltrates the nerves of caught prey.
 Generation = 8
 Flags = EggInRegion_3,InheritFormWithEverStone,SelectableInTeamBuilderMode
-Evolution = SNEASLER,DayHoldItem,RAZORCLAW
+Evolutions = SNEASLER,DayHoldItem,RAZORCLAW
 #-------------------------------
 [DIALGA,1]
 FormName = Origin Forme
@@ -4400,7 +4400,7 @@ Category = Mellow
 Pokedex = They live in frigid seas, forming schools and sharing food among themselves. When the time comes, they return to the river they were born in.
 Generation = 8
 Flags = InheritFormWithEverStone,SelectableInTeamBuilderMode
-Evolution = BASCULEGION,Counter,294
+Evolutions = BASCULEGION,Counter,294
 #-------------------------------
 [BASCULIN,3]
 PokedexForm = 2
@@ -4412,7 +4412,7 @@ Category = Mellow
 Pokedex = They live in frigid seas, forming schools and sharing food among themselves. When the time comes, they return to the river they were born in.
 Generation = 8
 Flags = InheritFormWithEverStone
-Evolution = BASCULEGION,Counter,294
+Evolutions = BASCULEGION,Counter,294
 #-------------------------------
 [ZORUA,1]
 FormName = Hisuian

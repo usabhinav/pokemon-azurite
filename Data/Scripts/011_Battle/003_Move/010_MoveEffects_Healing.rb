@@ -1113,7 +1113,7 @@ class Battle::Move::RevivePokemonToHalfHP < Battle::Move
   def pbMoveFailed?(user, targets)
     failed = true
     @battle.eachInTeamFromBattlerIndex(user.index) do |pkmn, party_index|
-      failed = false if pkmn.fainted? && !pkmn.egg?
+      failed = false if pkmn.fainted?
       break if !failed
     end
     if failed
@@ -1141,7 +1141,7 @@ class Battle::Move::RevivePokemonToHalfHP < Battle::Move
     else
       # AI chooses a fainted Pokémon from its party.
       @battle.eachInTeamFromBattlerIndex(user.index) do |party_pkmn, party_index|
-        next if !party_pkmn.fainted? || party_pkmn.egg?
+        next if !party_pkmn.fainted?
         pkmn = party_pkmn
         break
       end

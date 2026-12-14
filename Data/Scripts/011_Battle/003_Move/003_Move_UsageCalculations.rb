@@ -674,19 +674,17 @@ class Battle::Move
       multipliers[:final_damage_multiplier] *= 0.5
     end
     # Monarch
-    if !b.beingMoldBroken?
-      battlersAndParty = @battle.pbGetBattlersAndParty(user.index)
-      for b in battlersAndParty[0]
-        next if b.fainted?
-        if b.hasActiveAbility?(:MONARCH) && user.pbTypes(true).intersection(b.pbTypes(true)).length > 0
-          multipliers[:final_damage_multiplier] *= 1.25
-        end
+    battlersAndParty = @battle.pbGetBattlersAndParty(user.index)
+    for b in battlersAndParty[0]
+      next if b.fainted?
+      if b.hasActiveAbility?(:MONARCH) && !b.beingMoldBroken? && user.pbTypes(true).intersection(b.pbTypes(true)).length > 0
+        multipliers[:final_damage_multiplier] *= 1.25
       end
-      for p in battlersAndParty[1]
-        next if !p || p.egg? || p.fainted?
-        if p.hasAbility?(:MONARCH) && user.pbTypes(true).intersection(p.types).length > 0
-          multipliers[:final_damage_multiplier] *= 1.25
-        end
+    end
+    for p in battlersAndParty[1]
+      next if !p || p.egg? || p.fainted?
+      if p.hasAbility?(:MONARCH) && user.pbTypes(true).intersection(p.types).length > 0
+        multipliers[:final_damage_multiplier] *= 1.25
       end
     end
     # Type effectiveness

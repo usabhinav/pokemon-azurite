@@ -2132,7 +2132,7 @@ end
 #===============================================================================
 class Battle::Move::DoublePowerIfTargetPoisonedPoisonTarget < Battle::Move::PoisonTarget
   def pbBaseDamage(baseDmg, user, target)
-    baseDmg *= 2 target.poisoned?
+    baseDmg *= 2 if target.poisoned?
     return baseDmg
   end
 end

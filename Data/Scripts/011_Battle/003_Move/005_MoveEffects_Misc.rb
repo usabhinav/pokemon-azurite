@@ -209,6 +209,24 @@ class Battle::Move::FailsIfTargetActed < Battle::Move
 end
 
 #===============================================================================
+# If attack misses, user takes crash damage of 1/2 of max HP. (Supercell Slam)
+#===============================================================================
+class Battle::Move::CrashDamageIfFails < Battle::Move
+  def recoilMove?; return true; end
+
+  def pbCrashDamage(user)
+    return if !user.takesIndirectDamage?
+    @battle.pbDisplay(_INTL("{1} kept going and crashed!", user.pbThis))
+    @battle.scene.pbDamageAnimation(user)
+    crash_damage = user.totalhp / 2
+    crash_damage = (crash_damage * 1.5).floor if user.hasActiveAbility?(:EXPLOSIVEEXHAUST)
+    user.pbReduceHP(crash_damage, false)
+    user.pbItemHPHealCheck
+    user.pbFaint if user.fainted?
+  end
+end
+
+#===============================================================================
 # If attack misses, user takes crash damage of 1/2 of max HP. Can't be used in
 # gravity. (High Jump Kick, Jump Kick)
 #===============================================================================
@@ -1299,24 +1317,6 @@ class Battle::Move::StartSnowstormWeather < Battle::Move::WeatherMove
   def initialize(battle, move)
     super
     @weatherType = :Snowstorm
-  end
-end
-
-#===============================================================================
-# If attack misses, user takes crash damage of 1/2 of max HP. (Supercell Slam)
-#===============================================================================
-class Battle::Move::CrashDamageIfFails < Battle::Move
-  def recoilMove?; return true; end
-
-  def pbCrashDamage(user)
-    return if !user.takesIndirectDamage?
-    @battle.pbDisplay(_INTL("{1} kept going and crashed!", user.pbThis))
-    @battle.scene.pbDamageAnimation(user)
-    crash_damage = user.totalhp / 2
-    crash_damage = (crash_damage * 1.5).floor if user.hasActiveAbility?(:EXPLOSIVEEXHAUST)
-    user.pbReduceHP(crash_damage, false)
-    user.pbItemHPHealCheck
-    user.pbFaint if user.fainted?
   end
 end
 

@@ -39,3 +39,5 @@ Cruel Beatdown
 Fireball
 Bubble Bomb
 Color Sphere
+Syrup Bomb
+Spin Out

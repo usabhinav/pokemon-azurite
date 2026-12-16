@@ -771,7 +771,7 @@ class Battle::AI
             multipliers[:final_damage_multiplier] /= 2
           end
         end
-      when :Rain, :HeavyRain
+      when :Rain, :HeavyRain, :Thunderstorm
         case type
         when :FIRE
           multipliers[:final_damage_multiplier] /= 2

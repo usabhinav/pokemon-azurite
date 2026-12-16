@@ -275,7 +275,7 @@ class Battle::Scene::PokemonDataBox < Sprite
   end
 
   def draw_owned_icon
-    return if !@battler.owned? || !@battler.opposes?(0)   # Draw for foe Pokémon only
+    return if !@battler.owned? || !@battler.opposes?   # Draw for foe Pokémon only
     pbDrawImagePositions(self.bitmap, [["Graphics/Pictures/Battle/icon_own", @spriteBaseX + 8, 36]])
   end
 

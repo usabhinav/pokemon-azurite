@@ -1090,7 +1090,7 @@ Description = Changes type to match the held Plate. It then changes type to that
 #-------------------------------
 [TASTYTREAT]
 Name = Tasty Treat
-Description = When hit, it consumes the attacker's item (if it is food) and effectively uses up its effect, additionally recovering HP.
+Description = Consumes the held item (if it is food) of any Pokémon that it hits and recovers HP.
 #-------------------------------
 [CLAIRVOYANT]
 Name = Clairvoyant

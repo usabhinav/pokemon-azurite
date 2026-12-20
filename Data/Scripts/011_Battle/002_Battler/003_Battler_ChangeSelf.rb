@@ -258,6 +258,10 @@ class Battle::Battler
     oldDmg = @totalhp - @hp
     self.form = newForm
     pbUpdate(true)
+    # Update total HP on level up so that Berserker Bracelet doesn't proc again
+    if hasActiveItem?(:BERSERKERBRACELET)
+      @totalhp = @pokemon.totalhp / 2
+    end
     @hp = @totalhp - oldDmg
     @effects[PBEffects::WeightChange] = 0 if Settings::MECHANICS_GENERATION >= 6
     @battle.scene.pbChangePokemon(self, @pokemon)
@@ -268,17 +272,21 @@ class Battle::Battler
   end
 
   # Same as pbChangeForm but without fainted? check
-  def pbChangeFormStandWatch(newForm,msg)
+  def pbChangeFormStandWatch(newForm, msg)
     return if @effects[PBEffects::Transform] || @form==newForm
     oldForm = @form
     oldDmg = @totalhp-@hp
     self.form = newForm
     pbUpdate(true)
-    @hp = @totalhp-oldDmg
+     # Update total HP on level up so that Berserker Bracelet doesn't proc again
+    if hasActiveItem?(:BERSERKERBRACELET)
+      @totalhp = @pokemon.totalhp / 2
+    end
+    @hp = @totalhp - oldDmg
     @effects[PBEffects::WeightChange] = 0 if Settings::MECHANICS_GENERATION >= 6
-    @battle.scene.pbChangePokemon(self,@pokemon)
+    @battle.scene.pbChangePokemon(self, @pokemon)
     @battle.scene.pbRefreshOne(@index)
-    @battle.pbDisplay(msg) if msg && msg!=""
+    @battle.pbDisplay(msg) if msg && msg != ""
     PBDebug.log("[Form changed] #{pbThis} changed from form #{oldForm} to form #{newForm}")
     @battle.pbSetSeen(self)
   end

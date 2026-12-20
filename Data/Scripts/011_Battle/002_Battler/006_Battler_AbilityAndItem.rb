@@ -192,7 +192,7 @@ class Battle::Battler
     end
     # Check for end of primordial weather
     @battle.pbEndPrimordialWeather
-    # Incomprehensible	
+    # Incomprehensible
     if hasActiveAbility?(:INCOMPREHENSIBLE)	
       abilityList = []	
       GameData::Ability.each { |a|	

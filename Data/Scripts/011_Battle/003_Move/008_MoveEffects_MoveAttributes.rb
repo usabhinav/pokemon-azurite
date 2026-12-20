@@ -2003,7 +2003,7 @@ end
 # (Chip Away, Darkest Lariat, Sacred Sword)
 #===============================================================================
 class Battle::Move::IgnoreTargetDefSpDefEvaStatStages < Battle::Move
-  def pbCalcAccuracyModifiers(user, target, multipliers)
+  def pbCalcAccuracyModifiers(user, target, modifiers)
     super
     modifiers[:evasion_stage] = 0
   end

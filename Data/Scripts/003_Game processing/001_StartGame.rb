@@ -588,7 +588,7 @@ module Game
     # to prevent save scumming.
     current_save_data = SaveData.exists?(save_file) ? SaveData.read_from_file(save_file) : nil
     current_save_data_time = current_save_data.nil? ? 0 : current_save_data[:global_metadata].savedate
-    if $PokemonGlobal.savedate != current_save_data_time
+    if $PokemonGlobal.savedate != nil && $PokemonGlobal.savedate != current_save_data_time
       pbMessage(_INTL("Multiple instances of the game detected: last known save was at #{$PokemonGlobal.savedate}, " +
                 "but current save was created at #{current_save_data_time}. Exiting the game."))
       exit! true

@@ -354,7 +354,7 @@ class DynamicPokemonSprite
   #-----------------------------------------------------------------------------
   def selected=(val)
     @selected = val
-    @sprite.visible = true if !@hidden
+    @sprite.visible = true if !@hidden && !@forceInvisible
   end
   #-----------------------------------------------------------------------------
   # applies value across all tone channels
@@ -666,7 +666,7 @@ class DynamicPokemonSprite
     @frame += 1
     @frame = 0 if @frame > 256
     if @selected == 2 # When targeted or damaged
-      @sprite.visible = ((@frame/self.delta).round%10 < 7) && !@hidden
+      @sprite.visible = ((@frame/self.delta).round%10 < 7) && !@hidden && !@forceInvisible
     end
     self.formatShadow
   end

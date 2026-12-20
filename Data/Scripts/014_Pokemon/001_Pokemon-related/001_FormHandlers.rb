@@ -136,6 +136,28 @@ end
 # Regular form differences
 #===============================================================================
 
+# NOTE: After releasing the game, we decided to add Generation 9 Pokemon and
+# forms, but many of the new form numbers from the Essentials engine collided
+# with our own, such as Darkrai form 1 mapping to its Crystal form in our engine
+# while mapping to its Mega form in Essentials. We decided to renumber the
+# incoming forms instead of our own, so here is a list of differences.
+# For each row, the first number is the form number in Essentials, and second
+# number is what we changed it to in our engine.
+# VOLTORB            1 -> 2
+# ELECTRODE          1 -> 2
+# SNEASEL            1 -> 2
+# SLIGGOO            1 -> 2
+# GOODRA             1 -> 2
+# AVALUGG            1 -> 2
+# RAICHU             2 -> 4
+# RAICHU             3 -> 5
+# STARMIE            1 -> 2
+# LUCARIO            2 -> 3
+# FROSLASS           1 -> 2
+# DARKRAI            1 -> 2
+# SCOLIPEDE          1 -> 2
+# SCRAFTY            1 -> 2
+
 MultipleForms.register(:UNOWN, {
   "getFormOnCreation" => proc { |pkmn|
     next rand(28)

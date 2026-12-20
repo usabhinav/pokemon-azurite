@@ -263,6 +263,28 @@ Rhyden
 Gen 8 Pokemon Cries:
 Zeak6464
 
+Generation 9 Resource Pack [v22]
+Item sprites:
+Gen 9 item sprites:
+lichenprincess
+Caruban
+jinxed
+PLA item sprites:
+AztecCroc
+3DJackArt
+Caruban
+lichenprincess
+PLZA item sprites:
+Caruban
+Compilation of Resources:
+Gen 9 Pack:
+Caruban
+Gen 8/9 Resized Sprites:
+http404error
+Gen 8 Pack:
+Golisopod User
+UberDunsparce
+
 The Gen 9 Move Animation Project (sprites only)
 Pokemon Reborn team
 StCooler

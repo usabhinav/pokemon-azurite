@@ -14,6 +14,7 @@ class Battle::Battler
   attr_accessor :spatk
   attr_accessor :speed
   attr_accessor :stages
+  attr_reader   :stagesChangeRecord
   attr_accessor :totalhp
   attr_reader   :fainted    # Boolean to mark whether self has fainted properly
   attr_accessor :captured   # Boolean to mark whether self was captured
@@ -391,6 +392,19 @@ class Battle::Battler
     return name
   end
 
+  def pbOfThis(lowerCase = false)
+    if opposes?
+      if @battle.trainerBattle?
+        return lowerCase ? _INTL("the opposing {1}'s", name) : _INTL("The opposing {1}'s", name)
+      else
+        return lowerCase ? _INTL("the wild {1}'s", name) : _INTL("The wild {1}'s", name)
+      end
+    elsif !pbOwnedByPlayer?
+      return lowerCase ? _INTL("the ally {1}'s", name) : _INTL("The ally {1}'s", name)
+    end
+    return _INTL("{1}'s", name)
+  end
+
   def pbTeam(lowerCase = false)
     if opposes?
       return lowerCase ? _INTL("the opposing team") : _INTL("The opposing team")
@@ -398,11 +412,25 @@ class Battle::Battler
     return lowerCase ? _INTL("your team") : _INTL("Your team")
   end
 
+  def pbOfTeam(lowerCase = false)
+    if opposes?
+      return lowerCase ? _INTL("the opposing team's") : _INTL("The opposing team's")
+    end
+    return lowerCase ? _INTL("your team's") : _INTL("Your team's")
+  end
+
   def pbOpposingTeam(lowerCase = false)
     if opposes?
       return lowerCase ? _INTL("your team") : _INTL("Your team")
     end
     return lowerCase ? _INTL("the opposing team") : _INTL("The opposing team")
+  end
+
+  def pbOfOpposingTeam(lowerCase = false)
+    if opposes?
+      return lowerCase ? _INTL("your team's") : _INTL("Your team's")
+    end
+    return lowerCase ? _INTL("the opposing team's") : _INTL("The opposing team's")
   end
 
   #=============================================================================
@@ -445,7 +473,7 @@ class Battle::Battler
     ret = (@pokemon) ? @pokemon.weight : 500
     ret += @effects[PBEffects::WeightChange]
     ret = 1 if ret < 1
-    if abilityActive? && !@battle.moldBreaker
+    if abilityActive? && !beingMoldBroken?
       ret = Battle::AbilityEffects.triggerWeightCalc(self.ability, self, ret)
     end
     if itemActive?
@@ -480,6 +508,8 @@ class Battle::Battler
     ret = @types.uniq
     # Burn Up erases the Fire-type.
     ret.delete(:FIRE) if @effects[PBEffects::BurnUp]
+    # Double Shock erases the Electric-type.
+    ret.delete(:ELECTRIC) if @effects[PBEffects::DoubleShock]
     # Roost erases the Flying-type. If there are no types left, adds the Normal-
     # type.
     if @effects[PBEffects::Roost]
@@ -542,8 +572,7 @@ class Battle::Battler
   end
   alias hasWorkingAbility hasActiveAbility?
 
-  # Applies to both losing self's ability (i.e. being replaced by another) and
-  # having self's ability be negated.
+  # Returns whether the ability can be negated.
   def unstoppableAbility?(abil = nil)
     abil = @ability_id if !abil
     abil = GameData::Ability.try_get(abil)
@@ -551,14 +580,20 @@ class Battle::Battler
     ability_blacklist = [
       # Form-changing abilities
       :BATTLEBOND,
+      :CRYSTALENERGY,                                      # Having Crystal Energy be negated is annoying to work with
       :DARKDUALITY,
       :DELIRIUM,
       :DISGUISE,
       :EFFULGE,
-#      :FLOWERGIFT,                                        # This can be stopped
-#      :FORECAST,                                          # This can be stopped
+#      :EMBODYASPECTATTACK,                                # This can be negated
+#      :EMBODYASPECTDEFENSE,                               # This can be negated
+#      :EMBODYASPECTSPDEF,                                 # This can be negated
+#      :EMBODYASPECTSPEED,                                 # This can be negated
+#      :FLOWERGIFT,                                        # This can be negated
+#      :FORECAST,                                          # This can be negated
       :GULPMISSILE,
       :HEAVYEYED,
+#      :HUNGERSWITCH,                                      # This can be negated
       :ICEFACE,
       :MULTITYPE,
       :POWERCONSTRUCT,
@@ -569,15 +604,93 @@ class Battle::Battler
       :STANCECHANGE,
       :STANCESHIFT,
       :STANDWATCH,
+      :TERASHIFT,
       :ZENMODE,
+      :ZEROTOHERO,
       # Abilities intended to be inherent properties of a certain species
       :ASONECHILLINGNEIGH,
       :ASONEGRIMNEIGH,
       :COMATOSE,
+#      :COMMANDER,                                         # This can be negated
+#      :POISONPUPPETEER,                                   # This can be negated
+#      :PROTOSYNTHESIS,                                    # This can be negated
+#      :QUARKDRIVE,                                        # This can be negated
       :RKSSYSTEM,
-      :CRYSTALENERGY                                      # Having Crystal Energy be stoppable is annoying to work with
+#      :TERAFORMZERO,                                      # This can be negated
+#      :TERASHELL,                                         # This can be negated
+#      :WONDERGUARD                                        # This can be negated
     ]
-    return ability_blacklist.include?(abil.id)
+    if Settings::MECHANICS_GENERATION <= 6
+      ability_blacklist.delete(:ZENMODE)
+    end
+    return true if ability_blacklist.include?(abil.id)
+    return true if hasActiveItem?(:ABILITYSHIELD)
+    return false
+  end
+
+  # Applies to losing self's ability (i.e. being replaced by another).
+  def unlosableAbility?(abil = nil)
+    abil = @ability_id if !abil
+    abil = GameData::Ability.try_get(abil)
+    return false if !abil
+    ability_blacklist = [
+      # Form-changing abilities
+      :BATTLEBOND,
+      :CRYSTALENERGY,                                     # Having Crystal Energy be replaced is annoying to work with
+      :DARKDUALITY,
+      :DELIRIUM,
+      :DISGUISE,
+      :EFFULGE,
+      :EMBODYASPECTATTACK,
+      :EMBODYASPECTDEFENSE,
+      :EMBODYASPECTSPDEF,
+      :EMBODYASPECTSPEED,
+#      :FLOWERGIFT,                                       # This can be replaced
+#      :FORECAST,                                         # This can be replaced
+      :HEAVYEYED,
+      :HUNGERSWITCH,
+      :ICEFACE,
+      :MULTITYPE,
+      :POWERCONSTRUCT,
+      :POWERWITHIN,
+      :PROXY,
+      :SCHOOLING,
+      :SHIELDSDOWN,
+      :STANCECHANGE,
+      :STANCESHIFT,
+      :TERASHIFT,
+      :ZENMODE,
+      :ZEROTOHERO,
+      # Appearance-changing abilities
+      :ILLUSION,
+#      :IMPOSTER,                                         # This can be replaced
+      # Abilities intended to be inherent properties of a certain species
+      :ASONECHILLINGNEIGH,
+      :ASONEGRIMNEIGH,
+      :COMATOSE,
+      :COMMANDER,
+      :POISONPUPPETEER,
+      :PROTOSYNTHESIS,
+      :QUARKDRIVE,
+      :RKSSYSTEM,
+      :TERAFORMZERO,
+      :TERASHELL,
+      :WONDERGUARD,
+      # Abilities that can't be negated
+      :NEUTRALIZINGGAS
+    ]
+    if Settings::MECHANICS_GENERATION <= 6
+      ability_blacklist.delete(:ZENMODE)
+    end
+    if Settings::MECHANICS_GENERATION <= 8
+      ability_blacklist.delete(:HUNGERSWITCH)
+      ability_blacklist.delete(:ILLUSION)
+      ability_blacklist.delete(:NEUTRALIZINGGAS)
+      ability_blacklist.push(:GULPMISSILE)
+    end
+    return true if ability_blacklist.include?(abil.id)
+    return true if hasActiveItem?(:ABILITYSHIELD)
+    return false
   end
 
   # Applies to gaining the ability.
@@ -592,10 +705,14 @@ class Battle::Battler
       :DELIRIUM,
       :DISGUISE,
       :EFFULGE,
+      :EMBODYASPECTATTACK,
+      :EMBODYASPECTDEFENSE,
+      :EMBODYASPECTSPDEF,
+      :EMBODYASPECTSPEED,
       :FLOWERGIFT,
       :FORECAST,
-      :GULPMISSILE,
       :HEAVYEYED,
+      :HUNGERSWITCH,
       :ICEFACE,
       :MULTITYPE,
       :POWERCONSTRUCT,
@@ -606,7 +723,9 @@ class Battle::Battler
       :STANCECHANGE,
       :STANCESHIFT,
       :STANDWATCH,
+      :TERASHIFT,
       :ZENMODE,
+      :ZEROTOHERO,
       # Appearance-changing abilities
       :ILLUSION,
       :IMPOSTER,
@@ -614,18 +733,35 @@ class Battle::Battler
       :ASONECHILLINGNEIGH,
       :ASONEGRIMNEIGH,
       :COMATOSE,
-      :RKSSYSTEM,
+      :COMMANDER,
       :CRYSTALENERGY,                                      # Having Crystal Energy be gainable is annoying to work with
+      :POISONPUPPETEER,
+      :PROTOSYNTHESIS,
+      :QUARKDRIVE,
+      :RKSSYSTEM,
+      :TERAFORMZERO,
+      :TERASHELL,
+      :WONDERGUARD,
+      # Abilities that replace themselves
+      :POWEROFALCHEMY,
+      :RECEIVER,
+      :TRACE,
       # Abilities that can't be negated
       :NEUTRALIZINGGAS
     ]
+    if Settings::MECHANICS_GENERATION <= 6
+      ability_blacklist.delete(:ZENMODE)
+    end
+    if Settings::MECHANICS_GENERATION <= 8
+      ability_blacklist.push(:GULPMISSILE)
+    end
     return ability_blacklist.include?(abil.id)
   end
 
   def itemActive?(ignoreFainted = false)
     return false if fainted? && !ignoreFainted
     return false if @effects[PBEffects::Embargo] > 0
-    return false if @battle.field.effects[PBEffects::MagicRoom] > 0 && !(@battle.allSameSideBattlers(@index).any? { |b| b.item == :COSMOCUBE && b.pbHasType?(:COSMIC) } )
+    return false if @battle.field.effects[PBEffects::MagicRoom] > 0 && !(@battle.allSameSideBattlers(@index, true).any? { |b| b.item == :COSMOCUBE && b.pbHasType?(:COSMIC) } )
     return false if @battle.corrosiveGas[@index % 2][@pokemonIndex]
     return false if hasActiveAbility?(:KLUTZ, ignoreFainted)
     return false if @battle.pbCheckGlobalAbility(:MAGICSHOW)
@@ -697,25 +833,39 @@ class Battle::Battler
     return hasActiveAbility?([:MOLDBREAKER, :TERAVOLT, :TURBOBLAZE])
   end
 
+  def beingMoldBroken?
+    return false if hasActiveItem?(:ABILITYSHIELD)
+    return @battle.moldBreaker
+  end
+
   def canChangeType?
     return ![:MULTITYPE, :RKSSYSTEM].include?(@ability_id)
+  end
+
+  def hasAirborneAbility?
+    return hasActiveAbility?([:LEVITATE, :EELEVATE])
   end
 
   def airborne?
     return false if hasActiveItem?(:IRONBALL)
     return false if @effects[PBEffects::Ingrain]
-    return false if hasActiveAbility?(:FIRMLYPLANTED) && !@battle.moldBreaker
+    return false if hasActiveAbility?(:FIRMLYPLANTED) && !beingMoldBroken?
     return false if @effects[PBEffects::SmackDown]
     return false if @battle.field.effects[PBEffects::Gravity] > 0
     return true if pbHasType?(:FLYING)
     return true if pbHasType?(:COSMIC)
-    return true if (hasActiveAbility?(:LEVITATE) || @battle.pbCheckGlobalAbility(:ZEROGRAVITY)) && !@battle.moldBreaker
+    return true if (hasAirborneAbility? || @battle.pbCheckGlobalAbility(:ZEROGRAVITY)) && !beingMoldBroken?
     return true if hasActiveItem?(:AIRBALLOON)
     return true if @effects[PBEffects::MagnetRise] > 0
     return true if @effects[PBEffects::Telekinesis] > 0
     return true if @effects[PBEffects::AirCarryUserIndex] >= 0
     return true if @effects[PBEffects::AirSupportTurnCount] > 0
     return false
+  end
+
+  def affectedByAdditionalEffects?
+    return false if hasActiveItem?(:COVERTCLOAK)
+    return true
   end
 
   def affectedByTerrain?
@@ -803,7 +953,7 @@ class Battle::Battler
       return false
     end
     if Settings::MECHANICS_GENERATION >= 6
-      if hasActiveAbility?(:OVERCOAT) && !@battle.moldBreaker
+      if hasActiveAbility?(:OVERCOAT) && !beingMoldBroken?
         if showMsg
           @battle.pbShowAbilitySplash(self)
           if Battle::Scene::USE_ABILITY_SPLASH
@@ -840,20 +990,54 @@ class Battle::Battler
     return true
   end
 
+  def canMakeContactThroughProtection?
+    return hasActiveAbility?([:UNSEENFIST, :PIERCINGDRILL])
+  end
+
   def trappedInBattle?
     return true if @effects[PBEffects::Trapping] > 0
     return true if @effects[PBEffects::MeanLook] >= 0
     return true if @effects[PBEffects::JawLock] >= 0
-    return true if @battle.allBattlers.any? { |b| b.effects[PBEffects::JawLock] == @index }
+    return true if @battle.allBattlers(true).any? { |b| b.effects[PBEffects::JawLock] == @index }
     return true if @effects[PBEffects::Octolock] >= 0
     return true if @effects[PBEffects::Ingrain]
     return true if @effects[PBEffects::NoRetreat]
     return true if @battle.field.effects[PBEffects::FairyLock] > 0
-    return true if @battle.allBattlers.any? { |b| b.effects[PBEffects::CageMatch] }
+    return true if @battle.allBattlers(true).any? { |b| b.effects[PBEffects::CageMatch] }
     return true if @battle.field.effects[PBEffects::FlameRing] > 0
     return true if @effects[PBEffects::DoomedSerenadeCount] > 0
     return true if @effects[PBEffects::HugCounter] > 0
     return false
+  end
+
+  # Returns whether this battler can be made to switch out by another battler's move.
+  def canBeForcedOutOfBattle?(show_message = true)
+    if semiInvulnerable?
+      @battle.pbDisplay(_INTL("But it failed!")) if show_message
+      return false
+    end
+    if @effects[PBEffects::Commanding] >= 0 || @effects[PBEffects::CommandedBy] >= 0
+      @battle.pbDisplay(_INTL("But it failed!")) if show_message
+      return false
+    end
+    if hasActiveAbility?(:SUCTIONCUPS) && !beingMoldBroken?
+      if show_message
+        @battle.pbShowAbilitySplash(self)
+        if Battle::Scene::USE_ABILITY_SPLASH
+          @battle.pbDisplay(_INTL("{1} anchors itself!", pbThis))
+        else
+          @battle.pbDisplay(_INTL("{1} anchors itself with {2}!", pbThis, abilityName))
+        end
+        @battle.pbHideAbilitySplash(self)
+      end
+      return false
+    end
+    return false if hasActiveAbility?(:GUARDDOG) && !beingMoldBroken?
+    if @effects[PBEffects::Ingrain]
+      @battle.pbDisplay(_INTL("{1} anchored itself with its roots!", pbThis)) if show_message
+      return false
+    end
+    return true
   end
 
   def movedThisRound?
@@ -975,26 +1159,24 @@ class Battle::Battler
 
   # Yields each unfainted ally Pokémon.
   # Unused
-  def eachAlly
-    @battle.battlers.each do |b|
-      yield b if b && !b.fainted? && !b.opposes?(@index) && b.index != @index
-    end
+  def eachAlly(with_commanders = false)
+    allAllies(with_commanders).each { |b| yield b }
   end
 
   # Returns an array containing all unfainted ally Pokémon.
-  def allAllies
-    return @battle.allSameSideBattlers(@index).reject { |b| b.index == @index }
+  def allAllies(with_commanders = false)
+    return @battle.allSameSideBattlers(@index, with_commanders).reject { |b| b.index == @index }
   end
 
   # Yields each unfainted opposing Pokémon.
   # Unused
-  def eachOpposing
-    @battle.battlers.each { |b| yield b if b && !b.fainted? && b.opposes?(@index) }
+  def eachOpposing(with_commanders = false)
+    allOpposing(with_commanders).each { |b| yield b }
   end
 
   # Returns an array containing all unfainted opposing Pokémon.
-  def allOpposing
-    return @battle.allOtherSideBattlers(@index)
+  def allOpposing(with_commanders = false)
+    return @battle.allOtherSideBattlers(@index, with_commanders)
   end
 
   # Returns the battler that is most directly opposite to self. unfaintedOnly is

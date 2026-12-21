@@ -209,12 +209,10 @@ class Battle::Move::FailsIfTargetActed < Battle::Move
 end
 
 #===============================================================================
-# If attack misses, user takes crash damage of 1/2 of max HP.
-# (High Jump Kick, Jump Kick)
+# If attack misses, user takes crash damage of 1/2 of max HP. (Supercell Slam)
 #===============================================================================
-class Battle::Move::CrashDamageIfFailsUnusableInGravity < Battle::Move
-  def recoilMove?;        return true; end
-  def unusableInGravity?; return true; end
+class Battle::Move::CrashDamageIfFails < Battle::Move
+  def recoilMove?; return true; end
 
   def pbCrashDamage(user)
     return if !user.takesIndirectDamage?
@@ -226,6 +224,14 @@ class Battle::Move::CrashDamageIfFailsUnusableInGravity < Battle::Move
     user.pbItemHPHealCheck
     user.pbFaint if user.fainted?
   end
+end
+
+#===============================================================================
+# If attack misses, user takes crash damage of 1/2 of max HP. Can't be used in
+# gravity. (High Jump Kick, Jump Kick)
+#===============================================================================
+class Battle::Move::CrashDamageIfFailsUnusableInGravity < Battle::Move::CrashDamageIfFails
+  def unusableInGravity?; return true; end
 end
 
 #===============================================================================
@@ -317,17 +323,10 @@ end
 # prevents Pokémon from falling asleep. Affects non-airborne Pokémon only.
 # (Electric Terrain)
 #===============================================================================
-class Battle::Move::StartElectricTerrain < Battle::Move
-  def pbMoveFailed?(user, targets)
-    if @battle.field.terrain == :Electric
-      @battle.pbDisplay(_INTL("But it failed!"))
-      return true
-    end
-    return false
-  end
-
-  def pbEffectGeneral(user)
-    @battle.pbStartTerrain(user, :Electric)
+class Battle::Move::StartElectricTerrain < Battle::Move::TerrainMove
+  def initialize(battle, move)
+    super
+    @terrainType = :Electric
   end
 end
 
@@ -336,17 +335,10 @@ end
 # Pokémon at the end of each round. Affects non-airborne Pokémon only.
 # (Grassy Terrain)
 #===============================================================================
-class Battle::Move::StartGrassyTerrain < Battle::Move
-  def pbMoveFailed?(user, targets)
-    if @battle.field.terrain == :Grassy
-      @battle.pbDisplay(_INTL("But it failed!"))
-      return true
-    end
-    return false
-  end
-
-  def pbEffectGeneral(user)
-    @battle.pbStartTerrain(user, :Grassy)
+class Battle::Move::StartGrassyTerrain < Battle::Move::TerrainMove
+  def initialize(battle, move)
+    super
+    @terrainType = :Grassy
   end
 end
 
@@ -355,17 +347,10 @@ end
 # protects Pokémon from status problems. Affects non-airborne Pokémon only.
 # (Misty Terrain)
 #===============================================================================
-class Battle::Move::StartMistyTerrain < Battle::Move
-  def pbMoveFailed?(user, targets)
-    if @battle.field.terrain == :Misty
-      @battle.pbDisplay(_INTL("But it failed!"))
-      return true
-    end
-    return false
-  end
-
-  def pbEffectGeneral(user)
-    @battle.pbStartTerrain(user, :Misty)
+class Battle::Move::StartMistyTerrain < Battle::Move::TerrainMove
+  def initialize(battle, move)
+    super
+    @terrainType = :Misty
   end
 end
 
@@ -374,17 +359,10 @@ end
 # prevents Pokémon from being hit by >0 priority moves. Affects non-airborne
 # Pokémon only. (Psychic Terrain)
 #===============================================================================
-class Battle::Move::StartPsychicTerrain < Battle::Move
-  def pbMoveFailed?(user, targets)
-    if @battle.field.terrain == :Psychic
-      @battle.pbDisplay(_INTL("But it failed!"))
-      return true
-    end
-    return false
-  end
-
-  def pbEffectGeneral(user)
-    @battle.pbStartTerrain(user, :Psychic)
+class Battle::Move::StartPsychicTerrain < Battle::Move::TerrainMove
+  def initialize(battle, move)
+    super
+    @terrainType = :Psychic
   end
 end
 
@@ -392,17 +370,10 @@ end
 # For 5 rounds, creates a crystal terrain which boosts Crystal-type moves and
 # treats Pokémon as Crystal types. (Crystal Terrain)
 #===============================================================================
-class Battle::Move::StartCrystalTerrain < Battle::Move
-  def pbMoveFailed?(user, targets)
-    if @battle.field.terrain == :Crystal
-      @battle.pbDisplay(_INTL("But it failed!"))
-      return true
-    end
-    return false
-  end
-
-  def pbEffectGeneral(user)
-    @battle.pbStartTerrain(user, :Crystal)
+class Battle::Move::StartCrystalTerrain < Battle::Move::TerrainMove
+  def initialize(battle, move)
+    super
+    @terrainType = :Crystal
   end
 end
 
@@ -411,17 +382,10 @@ end
 # boosts Ice-type moves. It raises the Speed of all Ice-types. Affects
 # non-airborne Pokémon only. (Icy Terrain)
 #===============================================================================
-class Battle::Move::StartIcyTerrain < Battle::Move
-  def pbMoveFailed?(user, targets)
-    if @battle.field.terrain == :Icy
-      @battle.pbDisplay(_INTL("But it failed!"))
-      return true
-    end
-    return false
-  end
-
-  def pbEffectGeneral(user)
-    @battle.pbStartTerrain(user, :Icy)
+class Battle::Move::StartIcyTerrain < Battle::Move::TerrainMove
+  def initialize(battle, move)
+    super
+    @terrainType = :Icy
   end
 end
 
@@ -430,34 +394,24 @@ end
 # Pokémon by 1 stage each, and halves the damage of all contact moves. Does not
 # apply to Poison-type Pokémon. (Sticky Terrain)
 #===============================================================================
-class Battle::Move::StartStickyTerrain < Battle::Move
-  def pbMoveFailed?(user, targets)
-    if @battle.field.terrain == :Sticky
-      @battle.pbDisplay(_INTL("But it failed!"))
-      return true
-    end
-    return false
-  end
-
-  def pbEffectGeneral(user)
-    @battle.pbStartTerrain(user, :Sticky)
+class Battle::Move::StartStickyTerrain < Battle::Move::TerrainMove
+  def initialize(battle, move)
+    super
+    @terrainType = :Sticky
   end
 end
 
 #===============================================================================
-# Removes the current terrain. Fails if there is no terrain in effect.
-# (Steel Roller)
+# Removes the current terrain. (Ice Spinner)
 #===============================================================================
 class Battle::Move::RemoveTerrain < Battle::Move
-  def pbMoveFailed?(user, targets)
-    if @battle.field.terrain == :None
-      @battle.pbDisplay(_INTL("But it failed!"))
-      return true
-    end
-    return false
-  end
-
+  # NOTE: Bulbapedia claims that Ice Spinner shouldn't remove terrain if the
+  #       user faints because of its Life Orb or is switched out by Red Card.
+  #       I can't find any evidence of this. Also, those items trigger at the
+  #       very end of a move's use, way after move effects usually happen. I'm
+  #       treating Bulbapedia's claim as a mistake and ignoring it.
   def pbEffectGeneral(user)
+    return if user.fainted?
     case @battle.field.terrain
     when :Electric
       @battle.pbDisplay(_INTL("The electricity disappeared from the battlefield."))
@@ -481,12 +435,28 @@ class Battle::Move::RemoveTerrain < Battle::Move
 end
 
 #===============================================================================
+# Removes the current terrain. Fails if there is no terrain in effect.
+# (Steel Roller)
+#===============================================================================
+class Battle::Move::RemoveTerrainFailsIfNoTerrain < Battle::Move::RemoveTerrain
+  def pbMoveFailed?(user, targets)
+    if @battle.field.terrain == :None
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    return false
+  end
+end
+
+#===============================================================================
 # Entry hazard. Lays spikes on the opposing side (max. 3 layers). (Spikes)
+# updated to work with Ceaseless Edge
 #===============================================================================
 class Battle::Move::AddSpikesToFoeSide < Battle::Move
   def canMagicCoat?; return true; end
 
   def pbMoveFailed?(user, targets)
+    return false if damagingMove?
     if user.pbOpposingSide.effects[PBEffects::Spikes] >= 3
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
@@ -495,9 +465,18 @@ class Battle::Move::AddSpikesToFoeSide < Battle::Move
   end
 
   def pbEffectGeneral(user)
+    return if damagingMove?
     user.pbOpposingSide.effects[PBEffects::Spikes] += 1
-    @battle.pbDisplay(_INTL("Spikes were scattered all around {1}'s feet!",
-                            user.pbOpposingTeam(true)))
+    @battle.pbDisplay(_INTL("Spikes were scattered all around {1} feet!",
+                            user.pbOfOpposingTeam(true)))
+  end
+
+  def pbAdditionalEffect(user, target)
+    return if user.fainted?
+    return if user.pbOpposingSide.effects[PBEffects::Spikes] >= 3
+    user.pbOpposingSide.effects[PBEffects::Spikes] += 1
+    @battle.pbDisplay(_INTL("Spikes were scattered all around {1} feet!",
+                            user.pbOfOpposingTeam(true)))
   end
 end
 
@@ -530,6 +509,7 @@ class Battle::Move::AddStealthRocksToFoeSide < Battle::Move
   def canMagicCoat?; return true; end
 
   def pbMoveFailed?(user, targets)
+    return false if damagingMove?
     if user.pbOpposingSide.effects[PBEffects::StealthRock]
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
@@ -538,6 +518,15 @@ class Battle::Move::AddStealthRocksToFoeSide < Battle::Move
   end
 
   def pbEffectGeneral(user)
+    return if damagingMove?
+    user.pbOpposingSide.effects[PBEffects::StealthRock] = true
+    @battle.pbDisplay(_INTL("Pointed stones float in the air around {1}!",
+                            user.pbOpposingTeam(true)))
+  end
+
+  def pbAdditionalEffect(user, target)
+    return if user.fainted?
+    return if user.pbOpposingSide.effects[PBEffects::StealthRock]
     user.pbOpposingSide.effects[PBEffects::StealthRock] = true
     @battle.pbDisplay(_INTL("Pointed stones float in the air around {1}!",
                             user.pbOpposingTeam(true)))
@@ -896,20 +885,8 @@ class Battle::Move::RemoveWeatherAndEntryHazards < Battle::Move
       @battle.pbDisplay(_INTL("{1} cleared asteroids!", user.pbThis))
     end
     if @battle.field.weather != :None
-      case @battle.field.weather
-      when :Sun       then @battle.pbDisplay(_INTL("The sunlight faded."))
-      when :Rain      then @battle.pbDisplay(_INTL("The rain stopped."))
-      when :Sandstorm then @battle.pbDisplay(_INTL("The sandstorm subsided."))
-      when :Hail      then @battle.pbDisplay(_INTL("The hail stopped."))
-      when :ShadowSky then @battle.pbDisplay(_INTL("The shadow sky faded."))
-      when :Thunderstorm then @battle.pbDisplay(_INTL("The thunderstorm subsided."))	
-      when :Windstorm then @battle.pbDisplay(_INTL("The windstorm subsided."))
-      when :Firestorm then @battle.pbDisplay(_INTL("The firestorm subsided."))
-      end
-      @battle.field.weather = :None
       @battle.field.weatherDuration = 0
-      # Check for form changes caused by the weather changing
-      @battle.allBattlers.each { |battler| battler.pbCheckFormOnWeatherChange }
+      @battle.pbEndWeather
       # Start up the default weather
       @battle.pbStartWeather(nil, @battle.field.defaultWeather) if @battle.field.defaultWeather != :None
     end
@@ -1090,20 +1067,37 @@ class Battle::Move::HitsAgainAtStartOfNextTurnAgainstRandomFoe < Battle::Move
 end
 
 #===============================================================================
-# User switches places with its ally. (Ally Switch)
+# User switches places with its ally. In Gen 9+, more likely to fail if used in
+# succession. (Ally Switch)
 #===============================================================================
 class Battle::Move::UserSwapsPositionsWithAlly < Battle::Move
+  def pbChangeUsageCounters(user, specialUsage)
+    oldVal = user.effects[PBEffects::AllySwitchRate]
+    super
+    user.effects[PBEffects::AllySwitchRate] = oldVal
+  end
+
   def pbMoveFailed?(user, targets)
+    # Fails if there isn't exactly 1 near ally to switch with
     numTargets = 0
     @idxAlly = -1
     idxUserOwner = @battle.pbGetOwnerIndexFromBattlerIndex(user.index)
-    user.allAllies.each do |b|
+    user.allAllies(true).each do |b|
       next if @battle.pbGetOwnerIndexFromBattlerIndex(b.index) != idxUserOwner
       next if !b.near?(user)
       numTargets += 1
       @idxAlly = b.index
     end
     if numTargets != 1
+      user.effects[PBEffects::AllySwitchRate] = 1
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    # May fail if used in succession
+    if Settings::MECHANICS_GENERATION >= 9 &&
+       user.effects[PBEffects::AllySwitchRate] > 1 &&
+       @battle.pbRandom(user.effects[PBEffects::AllySwitchRate]) != 0
+      user.effects[PBEffects::AllySwitchRate] = 1
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -1111,11 +1105,16 @@ class Battle::Move::UserSwapsPositionsWithAlly < Battle::Move
   end
 
   def pbEffectGeneral(user)
+    user.effects[PBEffects::AllySwitchRate] *= (Settings::MECHANICS_GENERATION >= 6) ? 3 : 2
     idxA = user.index
     idxB = @idxAlly
     if @battle.pbSwapBattlers(idxA, idxB)
-      @battle.pbDisplay(_INTL("{1} and {2} switched places!",
-                              @battle.battlers[idxB].pbThis, @battle.battlers[idxA].pbThis(true)))
+      if @battle.battlers[idxB].effects[PBEffects::Commanding] >= 0
+        @battle.pbDisplay(_INTL("{1} moved across!", @battle.battlers[idxA].pbThis))
+      else
+        @battle.pbDisplay(_INTL("{1} and {2} switched places!",
+                                @battle.battlers[idxB].pbThis, @battle.battlers[idxA].pbThis(true)))
+      end
       [idxA, idxB].each { |idx| @battle.pbEffectsOnBattlerEnteringPosition(@battle.battlers[idx]) }
     end
   end
@@ -1309,4 +1308,50 @@ end
 #===============================================================================
 class Battle::Move::ExtraEffect < Battle::Move
   def pbDisplayUseMessage(user, mystery_shroud_type = nil); end
+end
+
+#===============================================================================
+# Starts snowstorm weather. (Snowscape)
+#===============================================================================
+class Battle::Move::StartSnowstormWeather < Battle::Move::WeatherMove
+  def initialize(battle, move)
+    super
+    @weatherType = :Snowstorm
+  end
+end
+
+#===============================================================================
+# The move cannot be chosen if it is also the last move the user used (unless it
+# failed). (Blood Moon, Gigaton Hammer)
+#===============================================================================
+class Battle::Move::CannotUseConsecutively < Battle::Move
+  def pbCanChooseMove?(user, commandPhase, showMessages)
+    if user.effects[PBEffects::GigatonHammer] && commandPhase &&
+       (user.effects[PBEffects::Encore] == 0 || self == user.moves[user.pbEncoredMoveIndex])
+      if showMessages
+        msg = _INTL("You can't use {1} twice in a row!", @name)
+        (commandPhase) ? @battle.pbDisplayPaused(msg) : @battle.pbDisplay(msg)
+      end
+      return false
+    end
+    return true
+  end
+
+  def pbMoveFailed?(user, targets)
+    if user.effects[PBEffects::GigatonHammer]
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    return false
+  end
+
+  def pbChangeUsageCounters(user, specialUsage)
+    oldVal = user.effects[PBEffects::GigatonHammer]
+    super
+    user.effects[PBEffects::GigatonHammer] = oldVal
+  end
+
+  def pbEffectGeneral(user)
+    user.effects[PBEffects::GigatonHammer] = true
+  end
 end

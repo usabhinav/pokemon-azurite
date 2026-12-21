@@ -48,6 +48,7 @@ class Battle
   end
 
   def pbAttackPhaseSwitch(time_break_index = nil)
+    clearStagesChangeRecords
     pbPriority.each do |b|
       next if !time_break_index.nil? && time_break_index != b.index
       next unless @choices[b.index][0] == :SwitchOut && !b.fainted?
@@ -60,7 +61,7 @@ class Battle
       pbPursuit(b.index) if time_break_index.nil?
       return if @decision > 0
       # Switch Pokémon
-      allBattlers.each do |b|
+      allBattlers(true).each do |b|
         b.droppedBelowHalfHP = false
         b.statsDropped = false
       end
@@ -86,6 +87,7 @@ class Battle
   end
 
   def pbAttackPhaseItems(time_break_index = nil)
+    clearStagesChangeRecords
     pbPriority.each do |b|
       next if !time_break_index.nil? && time_break_index != b.index
       next unless @choices[b.index][0] == :UseItem && !b.fainted?
@@ -106,10 +108,12 @@ class Battle
       end
       return if @decision > 0
     end
+    checkStatChangeResponses
     pbCalculatePriority if Settings::RECALCULATE_TURN_ORDER_AFTER_SPEED_CHANGES
   end
 
   def pbAttackPhaseMegaEvolution
+    clearStagesChangeRecords
     pbPriority.each do |b|
       next if b.wild?
       next unless @choices[b.index][0] == :UseMove && !b.fainted?
@@ -120,6 +124,7 @@ class Battle
         pbCrystallize(b.index)
       end
     end
+    checkStatChangeResponses
   end
 
   def pbAttackPhaseMoves
@@ -301,7 +306,7 @@ class Battle
     # Reset certain effects
     @battlers.each_with_index do |b, i|
       next if !b
-      b.turnCount += 1 if !b.fainted?
+      b.turnCount += 1 if !b.fainted? && b.effects[PBEffects::Commanding] < 0
       @successStates[i].clear
       if @choices[i][0] != :UseMove && @choices[i][0] != :Shift && @choices[i][0] != :SwitchOut
         b.effects[PBEffects::DestinyBond] = false

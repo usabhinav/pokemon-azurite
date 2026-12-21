@@ -300,6 +300,7 @@ class Battle
     when :Rain        then pbDisplay(_INTL("It is raining."))
     when :Sandstorm   then pbDisplay(_INTL("A sandstorm is raging."))
     when :Hail        then pbDisplay(_INTL("Hail is falling."))
+    when :Snowstorm   then pbDisplay(_INTL("It is snowing."))
     when :HarshSun    then pbDisplay(_INTL("The sunlight is extremely harsh."))
     when :HeavyRain   then pbDisplay(_INTL("It is raining heavily."))
     when :StrongWinds then pbDisplay(_INTL("The wind is strong."))
@@ -326,7 +327,7 @@ class Battle
       pbDisplay(_INTL("The battlefield remains crystallized!"))
     when :Icy
       pbDisplay(_INTL("Ice covers the ground!"))
-      allBattlers.each { |b| b.pbRaiseStatStage(:SPEED, 1, nil) if b.pbHasType?(:ICE) && b.pbCanRaiseStatStage?(:SPEED) }
+      allBattlers(true).each { |b| b.pbRaiseStatStage(:SPEED, 1, nil) if b.pbHasType?(:ICE) && b.pbCanRaiseStatStage?(:SPEED) }
     when :Sticky
       pbDisplay(_INTL("The battlefield is sticky and gross!"))
     end

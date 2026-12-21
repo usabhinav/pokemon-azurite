@@ -51,9 +51,13 @@ class Battle
     end
     # Check whether battler can switch out
     battler = @battlers[idxBattler]
+    if battler.effects[PBEffects::Commanding] >= 0 || battler.effects[PBEffects::CommandedBy] >= 0
+      partyScene&.pbDisplay(_INTL("{1} can't be switched out!", battler.pbThis))
+      return false
+    end
     return true if battler.fainted?
-    # Unstable	
-    return true if battler.hasActiveAbility?(:UNSTABLE) && !self.moldBreaker
+    # Unstable
+    return true if battler.hasActiveAbility?(:UNSTABLE)
     # Ability/item effects that allow switching no matter what
     if battler.abilityActive? &&
        Battle::AbilityEffects.triggerCertainSwitching(battler.ability, battler, self)
@@ -315,17 +319,18 @@ class Battle
   def pbOnAllBattlersEnteringBattle
     pbCalculatePriority(true)
     battler_indices = []
-    allBattlers.each { |b| battler_indices.push(b.index) }
+    allBattlers(true).each { |b| battler_indices.push(b.index) }
     pbOnBattlerEnteringBattle(battler_indices)
     pbCalculatePriority
     # Check forms are correct
-    allBattlers.each { |b| b.pbCheckForm }
+    allBattlers(true).each { |b| b.pbCheckForm }
   end
 
   # Called when one or more Pokémon switch in. Does a lot of things, including
   # entry hazards, form changes and items/abilities that trigger upon switching
   # in.
   def pbOnBattlerEnteringBattle(battler_index, skip_event_reset = false)
+    clearStagesChangeRecords
     battler_index = [battler_index] if !battler_index.is_a?(Array)
     battler_index.flatten!
     # NOTE: This isn't done for switch commands, because they previously call
@@ -335,7 +340,7 @@ class Battle
     #       this resetting would prevent that from happening, so it is skipped
     #       and instead done earlier in def pbAttackPhaseSwitch.
     if !skip_event_reset
-      allBattlers.each do |b|
+      allBattlers(true).each do |b|
         b.droppedBelowHalfHP = false
         b.statsDropped = false
       end
@@ -390,15 +395,43 @@ class Battle
       # Berry check, status-curing ability check
       b.pbHeldItemTriggerCheck
       b.pbAbilityStatusCureCheck
+      # Terrain Seeds, Room Service
+      if b.itemActive? && b.item != :BOOSTERENERGY
+        Battle::ItemEffects.triggerOnWeatherChange(b.item, b, self, :None)
+        Battle::ItemEffects.triggerOnTerrainChange(b.item, b, self, :None)
+        Battle::ItemEffects.triggerOnTrickRoomStarted(b.item, b, self)
+      end
     end
+    # For each battler that entered battle, in speed order
+    pbPriority(true).each do |b|
+      next if !battler_index.include?(b.index) || b.fainted?
+      # Certain abilities that for no apparent reason trigger later than others
+      b.pbContinualAbilityChecks(true)   # Commander
+      if (!b.fainted? && b.unstoppableAbility?) || b.abilityActive?
+        Battle::AbilityEffects.triggerOnSwitchInDelayed(b.ability, b, self, true)
+      end
+      # Form changes
+      # NOTE: Schooling/Shields Down are supposed to trigger at the same time as
+      #       Primal Reversion, but I'm ignoring that.
+      b.pbCheckForm
+      # Booster Energy
+      if b.itemActive?
+        Battle::ItemEffects.triggerOnSwitchInDelayed(b.item, b, self)
+      end
+    end
+    # White Herb
+    pbPriority(true).each { |b| b.pbItemStatRestoreCheck }
+    # Opportunist, Mirror Herb
+    checkStatChangeResponses
     # Check for triggering of Emergency Exit/Wimp Out/Eject Pack (only one will
     # be triggered)
-    pbPriority(true).each do |b|
+    pbPriority(true, true).each do |b|
       break if b.pbItemOnStatDropped
       break if b.pbAbilitiesOnDamageTaken
       break if b.pbItemsOnDamageTaken
     end
-    allBattlers.each do |b|
+    checkStatChangeResponses
+    allBattlers(true).each do |b|
       b.droppedBelowHalfHP = false
       b.statsDropped = false
     end
@@ -410,7 +443,7 @@ class Battle
       @field.effects[PBEffects::AmuletCoin] = true
     end
     # Update battlers' participants (who will gain Exp/EVs when a battler faints)
-    allBattlers.each { |b| b.pbUpdateParticipants }
+    allBattlers(true).each { |b| b.pbUpdateParticipants }
   end
 
   def pbMessagesOnBattlerEnteringBattle(battler)
@@ -562,7 +595,7 @@ class Battle
 
   def endAirCarryForBattlerAndAllies(battler, turn_count, show_message = true)
     return if turn_count == 0
-    allSameSideBattlers(battler.index).each do |b|
+    allSameSideBattlers(battler.index, true).each do |b|
       b.effects[PBEffects::AirCarryUserIndex] = -1 if b.effects[PBEffects::AirCarryUserIndex] == battler.index
     end
     battler.effects[PBEffects::AirCarryTurnCount] = 0

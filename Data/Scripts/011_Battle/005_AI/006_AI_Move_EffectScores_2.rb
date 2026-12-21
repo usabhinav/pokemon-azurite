@@ -50,6 +50,7 @@ class Battle::AI
           score += 30 if target.hp <= target.totalhp / 4
           score += 50 if target.hp <= target.totalhp / 8
           score -= 40 if target.effects[PBEffects::Yawn] > 0
+          score += 30 if user.hasActiveAbility?(:POISONPUPPETEER)
         end
         if skill >= PBTrainerAI.highSkill
           score += 10 if pbRoughStat(target, :DEFENSE, skill) > 100
@@ -58,6 +59,33 @@ class Battle::AI
         end
       elsif skill >= PBTrainerAI.mediumSkill
         score -= 90 if move.statusMove?
+      end
+    #---------------------------------------------------------------------------
+    when "PoisonTargetRemoveUserBindingAndEntryHazards"
+      if target.pbCanPoison?(user, false)
+        score += 30
+        if skill >= PBTrainerAI.mediumSkill
+          score += 30 if target.hp <= target.totalhp / 4
+          score += 50 if target.hp <= target.totalhp / 8
+          score -= 40 if target.effects[PBEffects::Yawn] > 0
+          score += 30 if user.hasActiveAbility?(:POISONPUPPETEER)
+        end
+        if skill >= PBTrainerAI.highSkill
+          score += 10 if pbRoughStat(target, :DEFENSE, skill) > 100
+          score += 10 if pbRoughStat(target, :SPECIAL_DEFENSE, skill) > 100
+          score -= 40 if target.hasActiveAbility?([:GUTS, :MARVELSCALE, :TOXICBOOST])
+        end
+      end
+      score += 30 if user.effects[PBEffects::Trapping] > 0
+      score += 30 if user.effects[PBEffects::LeechSeed] >= 0
+      if @battle.pbAbleNonActiveCount(user.idxOwnSide) > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::Spikes] > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::ToxicSpikes] > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::VoltSpikes] > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::ChargedSpikes]
+        score += 80 if user.pbOwnSide.effects[PBEffects::BubbleTrap] > 0
+        score += 80 if user.pbOwnSide.effects[PBEffects::StealthRock]
+        score += 80 if user.pbOwnSide.effects[PBEffects::AsteroidBelt] > 0
       end
     #---------------------------------------------------------------------------
     when "PoisonTargetLowerTargetSpeed1"
@@ -70,6 +98,7 @@ class Battle::AI
             score += 30 if target.hp <= target.totalhp / 4
             score += 50 if target.hp <= target.totalhp / 8
             score -= 40 if target.effects[PBEffects::Yawn] > 0
+            score += 30 if user.hasActiveAbility?(:POISONPUPPETEER)
           end
           if skill >= PBTrainerAI.highSkill
             score += 10 if pbRoughStat(target, :DEFENSE, skill) > 100
@@ -94,6 +123,7 @@ class Battle::AI
           score += 30 if target.hp <= target.totalhp / 4
           score += 50 if target.hp <= target.totalhp / 8
           score -= 40 if target.effects[PBEffects::Yawn] > 0
+          score += 30 if user.hasActiveAbility?(:POISONPUPPETEER)
         end
         if skill >= PBTrainerAI.highSkill
           score += 10 if pbRoughStat(target, :DEFENSE, skill) > 100
@@ -118,6 +148,7 @@ class Battle::AI
           score += 30 if target.hp <= target.totalhp / 4
           score += 50 if target.hp <= target.totalhp / 8
           score -= 40 if target.effects[PBEffects::Yawn] > 0
+          score += 30 if user.hasActiveAbility?(:POISONPUPPETEER)
         end
         if skill >= PBTrainerAI.highSkill
           score += 10 if pbRoughStat(target, :DEFENSE, skill) > 100
@@ -128,7 +159,7 @@ class Battle::AI
         score -= 90 if move.statusMove?
       end
     #---------------------------------------------------------------------------
-    when "ParalyzeTarget", "ParalyzeTargetIfNotTypeImmune",
+    when "ParalyzeTarget", "ParalyzeTargetIfNotTypeImmune", "ParalyzeTargetAlwaysHitsInRain",
          "ParalyzeTargetAlwaysHitsInRainHitsTargetInSky", "ParalyzeFlinchTarget"
       if target.pbCanParalyze?(user, false) &&
          !(skill >= PBTrainerAI.mediumSkill &&
@@ -188,7 +219,7 @@ class Battle::AI
         score -= 90
       end
     #---------------------------------------------------------------------------
-    when "BurnTarget"
+    when "BurnTarget", "BurnTargetAlwaysHitsInRain"
       if target.pbCanBurn?(user, false)
         score += 30
         if skill >= PBTrainerAI.highSkill
@@ -249,7 +280,7 @@ class Battle::AI
         score -= 90 if move.statusMove?
       end
     #---------------------------------------------------------------------------
-    when "ParalyzeBurnOrFreezeTarget", "BurnOrFreezeTarget"
+    when "ParalyzeBurnOrFreezeTarget", "PoisonParalyzeOrSleepTarget", "BurnOrFreezeTarget"
       score += 30 if target.status == :NONE
     #---------------------------------------------------------------------------
     when "GiveUserStatusToTarget"
@@ -349,11 +380,12 @@ class Battle::AI
         score += 30
       end
     #---------------------------------------------------------------------------
-    when "FlinchTarget"
+    when "FlinchTarget", "FlinchTargetFailsIfTargetNotUsingPriorityMove"
       score += 30
       if skill >= PBTrainerAI.highSkill
         score += 30 if !target.hasActiveAbility?(:INNERFOCUS) &&
-                       target.effects[PBEffects::Substitute] == 0
+                       target.effects[PBEffects::Substitute] == 0 &&
+                       target.affectedByAdditionalEffects?
       end
     #---------------------------------------------------------------------------
     when "FlinchTargetFailsIfUserNotAsleep"
@@ -361,7 +393,8 @@ class Battle::AI
         score += 100   # Because it can only be used while asleep
         if skill >= PBTrainerAI.highSkill
           score += 30 if !target.hasActiveAbility?(:INNERFOCUS) &&
-                         target.effects[PBEffects::Substitute] == 0
+                         target.effects[PBEffects::Substitute] == 0 &&
+                         target.affectedByAdditionalEffects?
         end
       else
         score -= 90   # Because it will fail here
@@ -372,7 +405,8 @@ class Battle::AI
       if user.turnCount == 0
         if skill >= PBTrainerAI.highSkill
           score += 30 if !target.hasActiveAbility?(:INNERFOCUS) &&
-                         target.effects[PBEffects::Substitute] == 0
+                         target.effects[PBEffects::Substitute] == 0 &&
+                         target.affectedByAdditionalEffects?
         end
       else
         score -= 90   # Because it will fail here
@@ -382,7 +416,8 @@ class Battle::AI
     when "FlinchTargetDoublePowerIfTargetInSky"
       if skill >= PBTrainerAI.highSkill
         score += 30 if !target.hasActiveAbility?(:INNERFOCUS) &&
-                       target.effects[PBEffects::Substitute] == 0
+                       target.effects[PBEffects::Substitute] == 0 &&
+                       target.affectedByAdditionalEffects?
       end
     #---------------------------------------------------------------------------
     when "FlinchTargetIfTargetSpAtkLessThan70"
@@ -390,7 +425,8 @@ class Battle::AI
         score += 30 if target.spatk < 70
       end
     #---------------------------------------------------------------------------
-    when "ConfuseTarget", "ConfuseTargetAlwaysHitsInRainHitsTargetInSky", "ConfuseFlinchTarget"
+    when "ConfuseTarget", "ConfuseTargetAlwaysHitsInRainHitsTargetInSky", "ConfuseFlinchTarget",
+         "ConfuseTargetIfTargetStatsRaisedThisTurn", "ConfuseTargetCrashDamageIfFails"
       if target.pbCanConfuse?(user, false)
         score += 30
       elsif skill >= PBTrainerAI.mediumSkill
@@ -408,6 +444,7 @@ class Battle::AI
             score += 30 if target.hp <= target.totalhp / 4
             score += 50 if target.hp <= target.totalhp / 8
             score -= 40 if target.effects[PBEffects::Yawn] > 0
+            score += 30 if user.hasActiveAbility?(:POISONPUPPETEER)
           end
           if skill >= PBTrainerAI.highSkill
             score += 10 if pbRoughStat(target, :DEFENSE, skill) > 100
@@ -432,7 +469,7 @@ class Battle::AI
     when "ConfuseTargetAlwaysInRain"
       if target.pbCanConfuse?(user, false)
         score += 30
-        if [:Rain, :HeavyRain, :Thunderstorm].include?(user.effectiveWeather)
+        if [:Rain, :HeavyRain, :Thunderstorm].include?(user.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
           score += 30
         end
       elsif skill >= PBTrainerAI.mediumSkill
@@ -629,6 +666,9 @@ class Battle::AI
     when "UserLosesFireType"
       score -= 90 if !user.pbHasType?(:FIRE)
     #---------------------------------------------------------------------------
+    when "UserLosesElectricType"
+      score -= 90 if !user.pbHasType?(:ELECTRIC)
+    #---------------------------------------------------------------------------
     when "ReplaceTargetSecondTypeWithCrystalTypeAndConfuseTargetAndLowerTargetHP30Percent"
       score -= 45 if !target.canChangeType? || target.pbHasType?(:CRYSTAL)
       score -= 45 if !target.pbCanConfuse?(user, false)
@@ -655,7 +695,25 @@ class Battle::AI
       score -= 40   # don't prefer this move
       if skill >= PBTrainerAI.mediumSkill
         if !target.ability || user.ability == target.ability ||
-           [:MULTITYPE, :RKSSYSTEM].include?(user.ability_id) ||
+           user.unlosableAbility? ||
+           [:FLOWERGIFT, :FORECAST, :ILLUSION, :IMPOSTER, :MULTITYPE, :RKSSYSTEM,
+            :TRACE, :WONDERGUARD, :ZENMODE].include?(target.ability_id)
+          score -= 90
+        end
+      end
+      if skill >= PBTrainerAI.highSkill
+        if target.ability == :TRUANT && user.opposes?(target)
+          score -= 90
+        elsif target.ability == :SLOWSTART && user.opposes?(target)
+          score -= 90
+        end
+      end
+    #---------------------------------------------------------------------------
+    when "SetUserAndAlliesAbilityToTargetAbility"
+      score -= 40   # don't prefer this move
+      if skill >= PBTrainerAI.mediumSkill
+        if !target.ability || (user.ability == target.ability && user.allAllies.all? { |b| b.ability == target.ability }) ||
+           (user.unlosableAbility? && user.allAllies.all? { |b| b.unlosableAbility? }) ||
            [:FLOWERGIFT, :FORECAST, :ILLUSION, :IMPOSTER, :MULTITYPE, :RKSSYSTEM,
             :TRACE, :WONDERGUARD, :ZENMODE].include?(target.ability_id)
           score -= 90
@@ -694,8 +752,8 @@ class Battle::AI
       if skill >= PBTrainerAI.mediumSkill
         if (!user.ability && !target.ability) ||
            user.ability == target.ability ||
-           [:ILLUSION, :MULTITYPE, :RKSSYSTEM, :WONDERGUARD].include?(user.ability_id) ||
-           [:ILLUSION, :MULTITYPE, :RKSSYSTEM, :WONDERGUARD].include?(target.ability_id)
+           user.unlosableAbility? ||
+           user.ungainableAbility?
           score -= 90
         end
       end
@@ -732,6 +790,8 @@ class Battle::AI
       end
     #---------------------------------------------------------------------------
     when "IgnoreTargetAbility"
+    #---------------------------------------------------------------------------
+    when "UserVulnerableUntilNextAction"
     #---------------------------------------------------------------------------
     when "StartUserAirborne"
       if user.effects[PBEffects::MagnetRise] > 0 ||
@@ -781,7 +841,7 @@ class Battle::AI
         score += 20 if target.inTwoTurnAttack?("TwoTurnAttackInvulnerableInSky",
                                                "TwoTurnAttackInvulnerableInSkyParalyzeTarget")
         score += 20 if target.pbHasType?(:FLYING)
-        score += 20 if target.hasActiveAbility?(:LEVITATE)
+        score += 20 if target.hasAirborneAbility?
         score += 20 if target.hasActiveItem?(:AIRBALLOON)
       end
     #---------------------------------------------------------------------------
@@ -796,7 +856,7 @@ class Battle::AI
         score -= 20 if user.effects[PBEffects::AirCarryUserIndex] >= 0
         score -= 20 if user.effects[PBEffects::AirSupportTurnCount] > 0
         score -= 20 if user.pbHasType?(:FLYING)
-        score -= 20 if user.hasActiveAbility?(:LEVITATE)
+        score -= 20 if user.hasAirborneAbility?
         score -= 20 if user.hasActiveItem?(:AIRBALLOON)
         score += 20 if target.effects[PBEffects::SkyDrop] >= 0
         score += 20 if target.effects[PBEffects::MagnetRise] > 0
@@ -807,9 +867,12 @@ class Battle::AI
                                                "TwoTurnAttackInvulnerableInSkyParalyzeTarget",
                                                "TwoTurnAttackInvulnerableInSkyTargetCannotAct")
         score += 20 if target.pbHasType?(:FLYING)
-        score += 20 if target.hasActiveAbility?(:LEVITATE)
+        score += 20 if target.hasAirborneAbility?
         score += 20 if target.hasActiveItem?(:AIRBALLOON)
       end
+    #---------------------------------------------------------------------------
+    when "StartSaltCureTarget"
+      score -= 90 if !target.affectedByAdditionalEffects?
     #---------------------------------------------------------------------------
     when "TransformUserIntoTarget"
       score -= 70

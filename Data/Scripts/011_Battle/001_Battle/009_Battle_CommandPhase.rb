@@ -37,7 +37,8 @@ class Battle
   def pbCanShowCommands?(idxBattler)
     battler = @battlers[idxBattler]
     return false if !battler || battler.fainted?
-    return true if battler.hasActiveAbility?(:UNSTABLE) && !self.moldBreaker
+    return false if battler.effects[PBEffects::Commanding] >= 0
+    return true if battler.hasActiveAbility?(:UNSTABLE)
     return false if battler.usingMultiTurnAttack?
     return true
   end
@@ -234,10 +235,12 @@ class Battle
   def pbDebugMenu
     pbBattleDebug(self)
     @scene.pbRefreshEverything
-    allBattlers.each { |b| b.pbCheckFormOnWeatherChange }
+    allBattlers(true).each { |b| b.pbCheckFormOnWeatherChange }
+    allBattlers(true).each { |b| b.pbCheckFormOnTerrainChange }
     pbEndPrimordialWeather
-    allBattlers.each { |b| b.pbAbilityOnTerrainChange }
-    allBattlers.each do |b|
+    allBattlers(true).each { |b| b.pbAbilityOnWeatherChange(@field.weather) }
+    allBattlers(true).each { |b| b.pbAbilityOnTerrainChange(@field.terrain) }
+    allBattlers(true).each do |b|
       b.pbCheckFormOnMovesetChange
       b.pbCheckFormOnStatusChange
     end
@@ -294,6 +297,7 @@ class Battle
       idxBattler += 1
       break if idxBattler >= @battlers.length
       next if !@battlers[idxBattler] || pbOwnedByPlayer?(idxBattler) != isPlayer
+      next if @battlers[idxBattler].effects[PBEffects::Commanding] >= 0
       next if @choices[idxBattler][0] != :None    # Action is forced, can't choose one
       next if !pbCanShowCommands?(idxBattler)   # Action is forced, can't choose one
       time_break_active_for_battler = time_break_indices&.include?(idxBattler)

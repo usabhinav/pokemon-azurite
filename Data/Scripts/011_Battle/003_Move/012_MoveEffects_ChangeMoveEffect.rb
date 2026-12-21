@@ -278,6 +278,7 @@ class Battle::Move::EffectDependsOnEnvironment < Battle::Move
   #       via Parental Bond).
   def pbEffectAfterAllHits(user, target)
     return if target.fainted?
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.unaffected || target.damageState.substitute
     chance = pbAdditionalEffectChance(user, target)
     return if @battle.pbRandom(100) >= chance
@@ -321,7 +322,7 @@ class Battle::Move::EffectDependsOnEnvironment < Battle::Move
     when 1  then id = :THUNDERSHOCK if GameData::Move.exists?(:THUNDERSHOCK)
     when 2  then id = :VINEWHIP if GameData::Move.exists?(:VINEWHIP)
     when 3  then id = :FAIRYWIND if GameData::Move.exists?(:FAIRYWIND)
-    when 4  then id = :CONFUSIO if GameData::Move.exists?(:CONFUSION)
+    when 4  then id = :CONFUSION if GameData::Move.exists?(:CONFUSION)
     when 5  then id = :WATERPULSE if GameData::Move.exists?(:WATERPULSE)
     when 6  then id = :MUDSHOT if GameData::Move.exists?(:MUDSHOT)
     when 7  then id = :ROCKTHROW if GameData::Move.exists?(:ROCKTHROW)
@@ -510,9 +511,12 @@ end
 class Battle::Move::CounterDamagePlusHalf < Battle::Move::FixedDamageMove
   def pbAddTarget(targets, user)
     return if user.lastFoeAttacker.length == 0
-    lastAttacker = user.lastFoeAttacker.last
-    return if lastAttacker < 0 || !user.opposes?(lastAttacker)
-    user.pbAddTarget(targets, user, @battle.battlers[lastAttacker], self, false)
+    user.lastFoeAttacker.reverse_each do |party_index|
+      battler = @battle.pbFindBattler(party_index, user.index + 1)
+      next if !battler || battler.effects[PBEffects::Commanding] >= 0
+      user.pbAddTarget(targets, user, battler, self, false)
+      break
+    end
   end
 
   def pbMoveFailed?(user, targets)
@@ -728,6 +732,8 @@ class Battle::Move::UseLastMoveUsed < Battle::Move
       "ProtectUserFromDamagingMovesObstruct",              # Obstruct           # Not listed on Bulbapedia
       "ProtectUserFromTargetingMovesSpikyShield",          # Spiky Shield
       "ProtectUserBanefulBunker",                          # Baneful Bunker
+      "ProtectUserFromDamagingMovesSilkTrap",              # Silk Trap
+      "ProtectUserFromDamagingMovesBurningBulwark",        # Burning Bulwark
       "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack",  # Bark Armor
       "ProtectUserChangeUserTypeToIncomingAttackType",     # Refraction
       # Moves that call other moves
@@ -1001,6 +1007,8 @@ class Battle::Move::UseRandomMove < Battle::Move
       "ProtectUserFromDamagingMovesObstruct",              # Obstruct
       "ProtectUserFromTargetingMovesSpikyShield",          # Spiky Shield
       "ProtectUserBanefulBunker",                          # Baneful Bunker
+      "ProtectUserFromDamagingMovesSilkTrap",              # Silk Trap
+      "ProtectUserFromDamagingMovesBurningBulwark",        # Burning Bulwark
       "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack",  # Bark Armor
       "ProtectUserChangeUserTypeToIncomingAttackType",     # Refraction
       # Moves that call other moves
@@ -1105,6 +1113,8 @@ class Battle::Move::UseRandomMoveFromUserParty < Battle::Move
       "ProtectUserFromDamagingMovesObstruct",              # Obstruct           # Not listed on Bulbapedia
       "ProtectUserFromTargetingMovesSpikyShield",          # Spiky Shield
       "ProtectUserBanefulBunker",                          # Baneful Bunker
+      "ProtectUserFromDamagingMovesSilkTrap",              # Silk Trap
+      "ProtectUserFromDamagingMovesBurningBulwark",        # Burning Bulwark
       "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack",  # Bark Armor
       "ProtectUserChangeUserTypeToIncomingAttackType",     # Refraction
       # Moves that call other moves
@@ -1499,9 +1509,17 @@ class Battle::Move::ReplaceMoveWithTargetLastMoveUsed < Battle::Move
     super
     @moveBlacklist = [
       "ReplaceMoveWithTargetLastMoveUsed",   # Sketch (this move)
-      # Struggle
+      "RevivePokemonToHalfHP",               # Revival Blessing
       "Struggle"                             # Struggle
     ]
+    @signatureMoveBlacklist = []
+    if Settings::MECHANICS_GENERATION >= 9
+      @signatureMoveBlacklist = [
+        :DARKVOID,
+        :HYPERSPACEFURY,
+        :TERASTARSTORM
+      ]
+    end
   end
 
   def pbMoveFailed?(user, targets)
@@ -1517,6 +1535,7 @@ class Battle::Move::ReplaceMoveWithTargetLastMoveUsed < Battle::Move
     if !lastMoveData ||
        user.pbHasMove?(target.lastRegularMoveUsed) ||
        @moveBlacklist.include?(lastMoveData.function_code) ||
+       @signatureMoveBlacklist.include?(lastMoveData.id) ||
        lastMoveData.type == :SHADOW
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
       return true

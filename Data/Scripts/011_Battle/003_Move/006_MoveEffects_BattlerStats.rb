@@ -89,12 +89,16 @@ class Battle::Move::MaxUserAttackLoseHalfOfTotalHP < Battle::Move
     hpLoss = [user.totalhp / 2, 1].max
     user.pbReduceHP(hpLoss, false, false)
     if user.hasActiveAbility?(:CONTRARY)
+      user.stagesChangeRecord[1][:ATTACK] ||= 0
+      user.stagesChangeRecord[1][:ATTACK] += 6 + user.stages[:ATTACK]
       user.stages[:ATTACK] = -6
       user.statsLoweredThisRound = true
       user.statsDropped = true
       @battle.pbCommonAnimation("StatDown", user)
       @battle.pbDisplay(_INTL("{1} cut its own HP and minimized its Attack!", user.pbThis))
     else
+      user.stagesChangeRecord[0][:ATTACK] ||= 0
+      user.stagesChangeRecord[0][:ATTACK] += 6 - user.stages[:ATTACK]
       user.stages[:ATTACK] = 6
       user.statsRaisedThisRound = true
       @battle.pbCommonAnimation("StatUp", user)
@@ -134,12 +138,16 @@ class Battle::Move::MaxUserRandomStatLoseHalfOfTotalHP < Battle::Move
     user.pbReduceHP(hpLoss, false, false)
     stat_name = GameData::Stat.get(@stat_to_change).name
     if user.hasActiveAbility?(:CONTRARY)
+      user.stagesChangeRecord[1][@stat_to_change] ||= 0
+      user.stagesChangeRecord[1][@stat_to_change] += 6 + user.stages[@stat_to_change]
       user.stages[@stat_to_change] = -6
       user.statsLoweredThisRound = true
       user.statsDropped = true
       @battle.pbCommonAnimation("StatDown", user)
       @battle.pbDisplay(_INTL("{1} cut its own HP and minimized its {2}!", user.pbThis, stat_name))
     else
+      user.stagesChangeRecord[0][@stat_to_change] ||= 0
+      user.stagesChangeRecord[0][@stat_to_change] += 6 - user.stages[@stat_to_change]
       user.stages[@stat_to_change] = 6
       user.statsRaisedThisRound = true
       @battle.pbCommonAnimation("StatUp", user)
@@ -427,7 +435,7 @@ class Battle::Move::RaiseUserCriticalHitRate2 < Battle::Move
   def canSnatch?; return true; end
 
   def pbMoveFailed?(user, targets)
-    if user.effects[PBEffects::FocusEnergy] >= 2
+    if user.criticalHitRate > 0
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -435,8 +443,30 @@ class Battle::Move::RaiseUserCriticalHitRate2 < Battle::Move
   end
 
   def pbEffectGeneral(user)
-    user.effects[PBEffects::FocusEnergy] = 2
+    user.setCriticalHitRate(2)
     @battle.pbDisplay(_INTL("{1} is getting pumped!", user.pbThis))
+  end
+end
+
+#===============================================================================
+# Increases the allies' critical hit rates. (Dragon Cheer)
+#===============================================================================
+class Battle::Move::RaiseAlliesCriticalHitRate1Or2IfDragonType < Battle::Move
+  def pbMoveFailed?(user, targets)
+    if user.allAllies.none? { |battler| battler.criticalHitRate == 0 }
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    return false
+  end
+
+  def pbEffectGeneral(user)
+    user.allAllies.each do |battler|
+      next if battler.criticalHitRate > 0
+      increment = (battler.pbHasType?(:DRAGON)) ? 2 : 1
+      battler.setCriticalHitRate(increment)
+      @battle.pbDisplay(_INTL("{1} is getting pumped!", battler.pbThis))
+    end
   end
 end
 
@@ -482,7 +512,7 @@ class Battle::Move::RaiseUserAtkSpAtk1Or2InSun < Battle::Move::MultiStatUpMove
 
   def pbOnStartUse(user, targets)
     increment = 1
-    increment = 2 if [:Sun, :HarshSun].include?(user.effectiveWeather)
+    increment = 2 if [:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL)
     @statUp[1] = @statUp[3] = increment
   end
 end
@@ -951,6 +981,21 @@ class Battle::Move::LowerUserSpAtk1 < Battle::Move::StatDownMove
 end
 
 #===============================================================================
+# Decreases the user's Special Attack by 1 stage. Scatters coins that the player
+# picks up after winning the battle. (Make It Rain)
+#===============================================================================
+class Battle::Move::AddMoneyGainedFromBattleLowerUserSpAtk1 < Battle::Move::LowerUserSpAtk1
+  def pbEffectWhenDealingDamage(user, target)
+    return if @stats_lowered
+    if user.pbOwnedByPlayer?
+      @battle.field.effects[PBEffects::PayDay] += 5 * user.level
+    end
+    @battle.pbDisplay(_INTL("Coins were scattered everywhere!"))
+    super
+  end
+end
+
+#===============================================================================
 # Decreases the user's Special Attack by 2 stages.
 #===============================================================================
 class Battle::Move::LowerUserSpAtk2 < Battle::Move::StatDownMove
@@ -1064,6 +1109,7 @@ class Battle::Move::RaiseTargetAttack1 < Battle::Move
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if !target.pbCanRaiseStatStage?(:ATTACK, user, self)
     target.pbRaiseStatStage(:ATTACK, 1, user)
   end
@@ -1124,6 +1170,62 @@ class Battle::Move::RaiseTargetSpAtk1ConfuseTarget < Battle::Move
       target.pbRaiseStatStage(:SPECIAL_ATTACK, 1, user)
     end
     target.pbConfuse if target.pbCanConfuse?(user, false, self)
+  end
+end
+
+#===============================================================================
+# Increases the target's Attack by 2 stages. Decreases the target's Defense by 2
+# stages. (Spicy Extract)
+#===============================================================================
+class Battle::Move::RaiseTargetAtk2LowerTargetDef2 < Battle::Move
+  attr_reader :statUp, :statDown
+
+  def canMagicCoat?; return true; end
+
+  def initialize(battle, move)
+    super
+    @statUp   = [:ATTACK, 2]
+    @statDown = [:DEFENSE, 2]
+  end
+
+  def pbMoveFailed?(user, targets)
+    failed = true
+    targets.each do |target|
+      (@statUp.length / 2).times do |i|
+        next if !target.pbCanRaiseStatStage?(@statUp[i * 2], user, self)
+        failed = false
+        break
+      end
+      break if !failed
+      (@statDown.length / 2).times do |i|
+        next if !target.pbCanLowerStatStage?(@statDown[i * 2], user, self)
+        failed = false
+        break
+      end
+      break if !failed
+    end
+    if failed
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    return false
+  end
+
+  def pbEffectAgainstTarget(user, target)
+    showAnim = true
+    (@statDown.length / 2).times do |i|
+      next if !target.pbCanLowerStatStage?(@statDown[i * 2], user, self)
+      if target.pbLowerStatStage(@statDown[i * 2], @statDown[(i * 2) + 1], user, showAnim)
+        showAnim = false
+      end
+    end
+    showAnim = true
+    (@statUp.length / 2).times do |i|
+      next if !target.pbCanRaiseStatStage?(@statUp[i * 2], user, self)
+      if target.pbRaiseStatStage(@statUp[i * 2], @statUp[(i * 2) + 1], user, showAnim)
+        showAnim = false
+      end
+    end
   end
 end
 
@@ -1350,7 +1452,7 @@ class Battle::Move::LowerTargetSpAtk2IfCanAttract < Battle::Move::TargetStatDown
       @battle.pbDisplay(_INTL("{1} is unaffected!", target.pbThis)) if show_message
       return true
     end
-    if target.hasActiveAbility?(:OBLIVIOUS) && !@battle.moldBreaker
+    if target.hasActiveAbility?(:OBLIVIOUS) && !target.beingMoldBroken?
       if show_message
         @battle.pbShowAbilitySplash(target)
         if Battle::Scene::USE_ABILITY_SPLASH
@@ -1367,7 +1469,7 @@ class Battle::Move::LowerTargetSpAtk2IfCanAttract < Battle::Move::TargetStatDown
 
   def pbAdditionalEffect(user, target)
     return if user.gender == 2 || target.gender == 2 || user.gender == target.gender
-    return if target.hasActiveAbility?(:OBLIVIOUS) && !@battle.moldBreaker
+    return if target.hasActiveAbility?(:OBLIVIOUS) && !target.beingMoldBroken?
     super
   end
 end
@@ -1474,7 +1576,21 @@ class Battle::Move::LowerTargetSpeed2 < Battle::Move::TargetStatDownMove
 end
 
 #===============================================================================
-# Decreases the target's Speed by 3 stages.
+# For 3 rounds, decreases the target's Speed by 1 stage at the end of the round.
+# Effect ends immediately if the user switches out. (Syrup Bomb)
+#===============================================================================
+class Battle::Move::StartSyrupBombTarget < Battle::Move
+  def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
+    return if target.effects[PBEffects::SyrupBomb] > 0
+    target.effects[PBEffects::SyrupBomb]     = 4
+    target.effects[PBEffects::SyrupBombUser] = user.index
+    @battle.pbDisplay(_INTL("{1} got covered in sticky candy syrup!", target.pbThis))
+  end
+end
+
+#===============================================================================
+# Decreases the target's Speed by 3 stages. (Cotton Spore, Scary Face, String Shot)
 #===============================================================================
 class Battle::Move::LowerTargetSpeed3 < Battle::Move::TargetStatDownMove
   def initialize(battle, move)
@@ -1871,6 +1987,7 @@ class Battle::Move::LowerTargetRandomStat1 < Battle::Move
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     stat = @statArrayMap[target.index].sample
     return if stat.nil?
@@ -2178,11 +2295,19 @@ class Battle::Move::UserTargetSwapAtkSpAtkStages < Battle::Move
   def pbEffectAgainstTarget(user, target)
     [:ATTACK, :SPECIAL_ATTACK].each do |s|
       if user.stages[s] > target.stages[s]
+        user.stagesChangeRecord[1][s] ||= 0
+        user.stagesChangeRecord[1][s] += user.stages[s] - target.stages[s]
         user.statsLoweredThisRound = true
         user.statsDropped = true
+        target.stagesChangeRecord[0][s] ||= 0
+        target.stagesChangeRecord[0][s] += user.stages[s] - target.stages[s]
         target.statsRaisedThisRound = true
       elsif user.stages[s] < target.stages[s]
+        user.stagesChangeRecord[0][s] ||= 0
+        user.stagesChangeRecord[0][s] += target.stages[s] - user.stages[s]
         user.statsRaisedThisRound = true
+        target.stagesChangeRecord[1][s] ||= 0
+        target.stagesChangeRecord[1][s] += target.stages[s] - user.stages[s]
         target.statsLoweredThisRound = true
         target.statsDropped = true
       end
@@ -2201,11 +2326,19 @@ class Battle::Move::UserTargetSwapDefSpDefStages < Battle::Move
   def pbEffectAgainstTarget(user, target)
     [:DEFENSE, :SPECIAL_DEFENSE].each do |s|
       if user.stages[s] > target.stages[s]
+        user.stagesChangeRecord[1][s] ||= 0
+        user.stagesChangeRecord[1][s] += user.stages[s] - target.stages[s]
         user.statsLoweredThisRound = true
         user.statsDropped = true
+        target.stagesChangeRecord[0][s] ||= 0
+        target.stagesChangeRecord[0][s] += user.stages[s] - target.stages[s]
         target.statsRaisedThisRound = true
       elsif user.stages[s] < target.stages[s]
+        user.stagesChangeRecord[0][s] ||= 0
+        user.stagesChangeRecord[0][s] += target.stages[s] - user.stages[s]
         user.statsRaisedThisRound = true
+        target.stagesChangeRecord[1][s] ||= 0
+        target.stagesChangeRecord[1][s] += target.stages[s] - user.stages[s]
         target.statsLoweredThisRound = true
         target.statsDropped = true
       end
@@ -2224,11 +2357,19 @@ class Battle::Move::UserTargetSwapStatStages < Battle::Move
   def pbEffectAgainstTarget(user, target)
     GameData::Stat.each_battle do |s|
       if user.stages[s.id] > target.stages[s.id]
+        user.stagesChangeRecord[1][s.id] ||= 0
+        user.stagesChangeRecord[1][s.id] += user.stages[s.id] - target.stages[s.id]
         user.statsLoweredThisRound = true
         user.statsDropped = true
+        target.stagesChangeRecord[0][s.id] ||= 0
+        target.stagesChangeRecord[0][s.id] += user.stages[s.id] - target.stages[s.id]
         target.statsRaisedThisRound = true
       elsif user.stages[s.id] < target.stages[s.id]
+        user.stagesChangeRecord[0][s.id] ||= 0
+        user.stagesChangeRecord[0][s.id] += target.stages[s.id] - user.stages[s.id]
         user.statsRaisedThisRound = true
+        target.stagesChangeRecord[1][s.id] ||= 0
+        target.stagesChangeRecord[1][s.id] += target.stages[s.id] - user.stages[s.id]
         target.statsLoweredThisRound = true
         target.statsDropped = true
       end
@@ -2247,16 +2388,20 @@ class Battle::Move::UserCopyTargetStatStages < Battle::Move
   def pbEffectAgainstTarget(user, target)
     GameData::Stat.each_battle do |s|
       if user.stages[s.id] > target.stages[s.id]
+        user.stagesChangeRecord[1][s.id] ||= 0
+        user.stagesChangeRecord[1][s.id] += user.stages[s.id] - target.stages[s.id]
         user.statsLoweredThisRound = true
         user.statsDropped = true
       elsif user.stages[s.id] < target.stages[s.id]
+        user.stagesChangeRecord[0][s.id] ||= 0
+        user.stagesChangeRecord[0][s.id] += target.stages[s.id] - user.stages[s.id]
         user.statsRaisedThisRound = true
       end
       user.stages[s.id] = target.stages[s.id]
     end
     if Settings::NEW_CRITICAL_HIT_RATE_MECHANICS
-      user.effects[PBEffects::FocusEnergy] = target.effects[PBEffects::FocusEnergy]
-      user.effects[PBEffects::LaserFocus]  = target.effects[PBEffects::LaserFocus]
+      user.setCriticalHitRate(target.criticalHitRate)
+      user.effects[PBEffects::LaserFocus] = target.effects[PBEffects::LaserFocus]
     end
     @battle.pbDisplay(_INTL("{1} copied {2}'s stat changes!", user.pbThis, target.pbThis(true)))
   end
@@ -2306,9 +2451,13 @@ class Battle::Move::InvertTargetStatStages < Battle::Move
   def pbEffectAgainstTarget(user, target)
     GameData::Stat.each_battle do |s|
       if target.stages[s.id] > 0
+        target.stagesChangeRecord[1][s.id] ||= 0
+        target.stagesChangeRecord[1][s.id] += target.stages[s.id] * 2
         target.statsLoweredThisRound = true
         target.statsDropped = true
       elsif target.stages[s.id] < 0
+        target.stagesChangeRecord[0][s.id] ||= 0
+        target.stagesChangeRecord[0][s.id] -= target.stages[s.id] * 2
         target.statsRaisedThisRound = true
       end
       target.stages[s.id] *= -1
@@ -2339,9 +2488,13 @@ class Battle::Move::InvertTargetRandomStat < Battle::Move
     end
     stat_to_invert = stats_to_choose.sample
     if target.stages[stat_to_invert.id] > 0
+      target.stagesChangeRecord[1][stat_to_invert.id] ||= 0
+      target.stagesChangeRecord[1][stat_to_invert.id] += target.stages[stat_to_invert.id] * 2
       target.statsLoweredThisRound = true
       target.statsDropped = true
     elsif target.stages[stat_to_invert.id] < 0
+      target.stagesChangeRecord[0][stat_to_invert.id] ||= 0
+      target.stagesChangeRecord[0][stat_to_invert.id] -= target.stages[stat_to_invert.id] * 2
       target.statsRaisedThisRound = true
     end
     target.stages[stat_to_invert.id] *= -1
@@ -2354,6 +2507,7 @@ class Battle::Move::InvertTargetRandomStat < Battle::Move
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     return if !target.hasAlteredStatStages?
     invertStat(user, target)
@@ -2378,7 +2532,7 @@ end
 #===============================================================================
 class Battle::Move::ResetAllBattlersStatStages < Battle::Move
   def pbMoveFailed?(user, targets)
-    if @battle.allBattlers.none? { |b| b.hasAlteredStatStages? }
+    if @battle.allBattlers(true).none? { |b| b.hasAlteredStatStages? }
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -2386,7 +2540,7 @@ class Battle::Move::ResetAllBattlersStatStages < Battle::Move
   end
 
   def pbEffectGeneral(user)
-    @battle.allBattlers.each { |b| b.pbResetStatStages }
+    @battle.allBattlers(true).each { |b| b.pbResetStatStages }
     @battle.pbDisplay(_INTL("All stat changes were eliminated!"))
   end
 end
@@ -2524,6 +2678,10 @@ class Battle::Move::StartUserSideDoubleSpeed < Battle::Move
   def pbEffectGeneral(user)
     user.pbOwnSide.effects[PBEffects::Tailwind] = 4
     @battle.pbDisplay(_INTL("The Tailwind blew from behind {1}!", user.pbTeam(true)))
+    @battle.allSameSideBattlers(user).each do |b|
+      b.pbRaiseStatStageByAbility(:ATTACK, 1, user) if b.hasActiveAbility?(:WINDRIDER)
+      Battle::AbilityEffects.triggerOnBeingHit(b.ability, user, b, self, @battle) if b.hasActiveAbility?(:WINDPOWER)
+    end
   end
 end
 
@@ -2701,6 +2859,7 @@ class Battle::Move::LowerTargetDefense1AndRaiseAllyAttack1 < Battle::Move
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     if user.opposes?(target)
       return if !target.pbCanLowerStatStage?(:DEFENSE, user, self)
@@ -2763,5 +2922,227 @@ class Battle::Move::StartInvertTargetNature < Battle::Move
     target.pokemon.flip_dna
     target.pbUpdate(false)
     @battle.pbDisplay(_INTL("{1} inverted the effects of {2}'s nature!", user.pbThis, target.pbThis(true)))
+  end
+end
+
+#===============================================================================
+# Decreases the target's Speed by 1 stage. Accuracy perfect in rain.
+# (Bleakwind Storm)
+#===============================================================================
+class Battle::Move::LowerTargetSpeed1AlwaysHitsInRain < Battle::Move::LowerTargetSpeed1
+  def pbBaseAccuracy(user, target)
+    return 0 if [:Rain, :HeavyRain, :Thunderstorm].include?(target.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
+    return super
+  end
+end
+
+#===============================================================================
+# Reduces the user's HP by half of max, and raises its Attack, Special Attack
+# and Speed by 2 stages each. (Fillet Away)
+#===============================================================================
+class Battle::Move::RaiseUserAtkSpAtkSpeed2LoseHalfOfTotalHP < Battle::Move::MultiStatUpMove
+  def initialize(battle, move)
+    super
+    @statUp = [:ATTACK, 2, :SPECIAL_ATTACK, 2, :SPEED, 2]
+  end
+
+  def pbMoveFailed?(user, targets)
+    hpLoss = [user.totalhp / 2, 1].max
+    if user.hp <= hpLoss
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    return super
+  end
+
+  def pbEffectGeneral(user)
+    super
+    hpLoss = [user.totalhp / 2, 1].max
+    user.pbReduceHP(hpLoss, false, false)
+    user.pbItemHPHealCheck
+  end
+end
+
+#===============================================================================
+# Increases the user's Attack and Speed by 1 stage each. Removes substitutes and
+# entry hazards on both sides. (Tidy Up)
+#===============================================================================
+class Battle::Move::RaiseUserAtkSpd1RemoveEntryHazardsAndSubstitutes < Battle::Move::RaiseUserAtkSpd1
+  def pbMoveFailed?(user, targets)
+    return false if damagingMove?
+    failed = true
+    (@statUp.length / 2).times do |i|
+      next if !user.pbCanRaiseStatStage?(@statUp[i * 2], user, self)
+      failed = false
+      break
+    end
+    @battle.allBattlers.each do |b|
+      failed = false if b.effects[PBEffects::Substitute] > 0
+    end
+    2.times do |i|
+      side = (i == 0) ? user.pbOwnSide : user.pbOpposingSide
+      next unless side.effects[PBEffects::Spikes] > 0 ||
+                  side.effects[PBEffects::ToxicSpikes] > 0 ||
+                  side.effects[PBEffects::StealthRock] ||
+                  side.effects[PBEffects::StickyWeb] ||
+                  side.effects[PBEffects::VoltSpikes] > 0 ||
+                  side.effects[PBEffects::BubbleTrap] > 0 ||
+                  side.effects[PBEffects::AsteroidBelt] > 0 ||
+                  side.effects[PBEffects::ChargedSpikes]
+      failed = false
+      break
+    end
+    if failed
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    return false
+  end
+
+  def pbEffectGeneral(user)
+    showMsg = false
+    @battle.allBattlers.each do |b|
+      next if b.effects[PBEffects::Substitute] == 0
+      b.effects[PBEffects::Substitute] = 0
+      showMsg = true
+      @battle.pbDisplay(_INTL("{1} substitute faded!", b.pbOfThis))
+    end
+    2.times do |i|
+      side = (i == 0) ? user.pbOwnSide : user.pbOpposingSide
+      team = (i == 0) ? user.pbTeam(true) : user.pbOpposingTeam(true)
+      if side.effects[PBEffects::StealthRock]
+        side.effects[PBEffects::StealthRock] = false
+        @battle.pbDisplay(_INTL("The pointed stones disappeared from around {1}!", team))
+        showMsg = true
+      end
+      if side.effects[PBEffects::Spikes] > 0
+        side.effects[PBEffects::Spikes] = 0
+        @battle.pbDisplay(_INTL("The spikes disappeared from the ground around {1}!", team))
+        showMsg = true
+      end
+      if side.effects[PBEffects::ToxicSpikes] > 0
+        side.effects[PBEffects::ToxicSpikes] = 0
+        @battle.pbDisplay(_INTL("The poison spikes disappeared from the ground around {1}!", team))
+        showMsg = true
+      end
+      if side.effects[PBEffects::StickyWeb]
+        side.effects[PBEffects::StickyWeb] = false
+        @battle.pbDisplay(_INTL("The sticky web has disappeared from the ground around {1}!", team))
+        showMsg = true
+      end
+      if user.pbOwnSide.effects[PBEffects::VoltSpikes] > 0
+        user.pbOwnSide.effects[PBEffects::VoltSpikes] = 0
+        @battle.pbDisplay(_INTL("The volt spikes disappeared from the ground around {1}!", team))
+        showMsg = true
+      end
+      if user.pbOwnSide.effects[PBEffects::ChargedSpikes]
+        user.pbOwnSide.effects[PBEffects::ChargedSpikes] = false
+        @battle.pbDisplay(_INTL("The charged spikes disappeared from the ground around {1}!", team))
+        showMsg = true
+      end
+      if user.pbOwnSide.effects[PBEffects::BubbleTrap] > 0
+        user.pbOwnSide.effects[PBEffects::BubbleTrap] = 0
+        @battle.pbDisplay(_INTL("The bubble trap disappeared from the ground around {1}!", team))
+        showMsg = true
+      end
+      if user.pbOwnSide.effects[PBEffects::AsteroidBelt] > 0
+        user.pbOwnSide.effects[PBEffects::AsteroidBelt] = 0
+        @battle.pbDisplay(_INTL("The asteroid belt around {1} disappeared!", team))
+        showMsg = true
+      end
+    end
+    @battle.pbDisplay(_INTL("Tidying up complete!")) if showMsg
+    super
+  end
+end
+#===============================================================================
+# Increases one of the user's stats by 1 stage depending on the form of the
+# Commander Tatsugiri commanding the user. (Order Up)
+# NOTE: This move is affected by Sheer Force, but apparently the stat increase
+#       happens even if the user has Sheer Force. I'm treating this as a bug and
+#       keeping the stat increase as a regular additional effect which is
+#       negated by sheer Force.
+#===============================================================================
+class Battle::Move::RaiseUserStatDependingOnCommander1 < Battle::Move::StatUpMove
+  def initialize(battle, move)
+    super
+    @statUp = [nil, 1]
+  end
+
+  def pbOnStartUse(user, targets)
+    return if user.effects[PBEffects::CommandedBy] < 0
+    commander = @battle.battlers[user.effects[PBEffects::CommandedBy]]
+    @statUp[0] = [:ATTACK, :DEFENSE, :SPEED][commander.form]
+  end
+
+  def pbAdditionalEffect(user, target)
+    return if @statUp[0].nil?
+    if user.pbCanRaiseStatStage?(@statUp[0], user, self)
+      user.pbRaiseStatStage(@statUp[0], @statUp[1], user)
+    end
+    @statUp[0] = nil
+  end
+end
+
+#===============================================================================
+# 50% chance to decreases the target's Defense by 1 stage. 30% chance to make
+# the target flinch. (Triple Arrows)
+#===============================================================================
+class Battle::Move::LowerTargetDefense1FlinchTarget < Battle::Move::TargetStatDownMove
+  def flinchingMove?; return true; end
+
+  def initialize(battle, move)
+    super
+    @statDown = [:DEFENSE, 1]
+  end
+
+  def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
+    return if target.damageState.substitute
+    stat_chance = pbAdditionalEffectChance(user, target, 50)
+    super if stat_chance > 0 && @battle.pbRandom(100) < stat_chance
+    flinch_chance = pbAdditionalEffectChance(user, target, 30)
+    target.pbFlinch(user) if flinch_chance > 0 && @battle.pbRandom(100) < flinch_chance
+  end
+end
+
+#===============================================================================
+# Increases the user's Sp. Attack and Sp. Defense by 1 stage each. Cures the
+# user's status condition. (Take Heart)
+#===============================================================================
+class Battle::Move::RaiseUserSpAtkSpDef1CureStatus < Battle::Move::MultiStatUpMove
+  def initialize(battle, move)
+    super
+    @statUp = [:SPECIAL_ATTACK, 1, :SPECIAL_DEFENSE, 1]
+  end
+
+  def pbMoveFailed?(user, targets)
+    failed = true
+    (@statUp.length / 2).times do |i|
+      next if !user.pbCanRaiseStatStage?(@statUp[i * 2], user, self)
+      failed = false
+      break
+    end
+    failed = false if user.pbHasAnyStatus?
+    if failed
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    return false
+  end
+
+  def pbEffectGeneral(user)
+    super
+    user.pbCureStatus
+  end
+end
+
+#===============================================================================
+# Increases the user's Attack, Defense and Speed by 1 stage each. (Victory Dance)
+#===============================================================================
+class Battle::Move::RaiseUserAtkDefSpd1 < Battle::Move::MultiStatUpMove
+  def initialize(battle, move)
+    super
+    @statUp = [:ATTACK, 1, :DEFENSE, 1, :SPEED, 1]
   end
 end

@@ -36,6 +36,7 @@ class Battle
   end
 
   def pbCall(idxBattler)
+    clearStagesChangeRecords
     battler = @battlers[idxBattler]
     trainerName = pbGetOwnerName(idxBattler)
     pbDisplay(_INTL("{1} called {2}!", trainerName, battler.pbThis(true)))
@@ -52,10 +53,12 @@ class Battle
       battler.pbCureStatus
     elsif battler.pbCanRaiseStatStage?(:ACCURACY, battler)
       battler.pbRaiseStatStage(:ACCURACY, 1, battler)
+      battler.pbItemStatRestoreCheck
       battler.pbItemOnStatDropped
     else
       pbDisplay(_INTL("But nothing happened!"))
     end
+    checkStatChangeResponses
   end
 
   #=============================================================================
@@ -171,6 +174,7 @@ class Battle
     side  = battler.idxOwnSide
     owner = pbGetOwnerIndexFromBattlerIndex(idxBattler)
     @megaEvolution[side][owner] = -2
+    MultipleForms.call("changePokemonOnMegaEvolving", battler, battler.pokemon)
     if battler.isSpecies?(:GENGAR) && battler.mega?
       battler.effects[PBEffects::Telekinesis] = 0
     end

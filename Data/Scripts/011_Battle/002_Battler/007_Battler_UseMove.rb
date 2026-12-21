@@ -48,9 +48,11 @@ class Battle::Battler
     end
     # Use the move
     PBDebug.log("[Move usage] #{pbThis} started using #{choice[2].name}")
+    @battle.clearStagesChangeRecords
     PBDebug.logonerr {
       pbUseMove(choice, choice[2] == @battle.struggle)
     }
+    @battle.checkStatChangeResponses
     @battle.pbJudge
     # Update priority order
     @battle.pbCalculatePriority if Settings::RECALCULATE_TURN_ORDER_AFTER_SPEED_CHANGES
@@ -66,6 +68,7 @@ class Battle::Battler
     @effects[PBEffects::DestinyBond]         = false
     @effects[PBEffects::Grudge]              = false
     @effects[PBEffects::MoveNext]            = false
+    @effects[PBEffects::Vulnerable]          = false
     @effects[PBEffects::Quash]               = 0
     # Encore's effect ends if the encored move is no longer available
     if @effects[PBEffects::Encore] > 0 && pbEncoredMoveIndex < 0
@@ -79,7 +82,7 @@ class Battle::Battler
   # Pursuit was used specially to intercept a switching foe.
   # Cancels the use of multi-turn moves and counters thereof. Note that Hyper
   # Beam's effect is NOT cancelled.
-  def pbCancelMoves(full_cancel = false)
+  def pbCancelMoves(move_failed = true, full_cancel = false)
     # Outragers get confused anyway if they are disrupted during their final
     # turn of using the move
     if @effects[PBEffects::Outrage] == 1 && pbCanConfuseSelf?(false) && !full_cancel
@@ -87,18 +90,23 @@ class Battle::Battler
     end
     # Cancel usage of most multi-turn moves
     @effects[PBEffects::TwoTurnAttack] = nil
+    @battle.allBattlers(true).each do |b|   # Other battlers no longer Sky Dropped by self
+      b.effects[PBEffects::SkyDrop] = -1 if b.effects[PBEffects::SkyDrop] == @index
+    end
     @effects[PBEffects::Rollout]       = 0
     @effects[PBEffects::Outrage]       = 0
     @effects[PBEffects::GoldenSpin]    = 0
     @effects[PBEffects::Uproar]        = 0
     @effects[PBEffects::Bide]          = 0
     @currentMove = nil unless @effects[PBEffects::HyperBeam] > 0
+    @battle.scene.pbForceBattlerInvisibility(@index, false)
     # Reset counters for moves which increase them when used in succession
     @effects[PBEffects::FuryCutter] = 0
     @effects[PBEffects::RhythmBeat] = 0
+    @effects[PBEffects::GigatonHammer] = false if move_failed
   end
 
-  def pbEndTurn(_choice)
+  def pbEndTurn(choice)
     @lastRoundMoved = @battle.turnCount   # Done something this round
     if !@effects[PBEffects::ChoiceBand] &&
        (hasActiveItem?([:CHOICEBAND, :CHOICESPECS, :CHOICESCARF, :CHOICESCOPE]) ||
@@ -110,10 +118,15 @@ class Battle::Battler
       end
     end
     @effects[PBEffects::BeakBlast]   = false
-    @effects[PBEffects::Charge]      = 0 if @effects[PBEffects::Charge] == 1
+    if @effects[PBEffects::Charge] > 0
+      if Settings::MECHANICS_GENERATION < 9 || @lastMoveUsedType == :ELECTRIC ||
+         (choice[2] && choice[2].pbCalcType(self) == :ELECTRIC)
+        @effects[PBEffects::Charge] = 0 if @effects[PBEffects::Charge] == 1
+      end
+    end
     @effects[PBEffects::GemConsumed] = nil
     @effects[PBEffects::ShellTrap]   = false
-    @battle.allBattlers.each { |b| b.pbContinualAbilityChecks }   # Trace, end primordial weathers
+    @battle.allBattlers(true).each { |b| b.pbContinualAbilityChecks }   # Trace, end primordial weathers
   end
 
   def pbConfusionDamage(msg)
@@ -311,6 +324,7 @@ class Battle::Battler
     move.calcType = move.pbCalcType(self, mystery_shroud_type)
     # Start effect of Mold Breaker
     @battle.moldBreaker = hasMoldBreaker?
+    @battle.moldBreaker ||= hasActiveAbility?(:MYCELIUMMIGHT) && move.statusMove?
     # Remember that user chose a two-turn move
     if move.pbIsChargingTurn?(self)
       # Beginning the use of a two-turn attack
@@ -328,6 +342,13 @@ class Battle::Battler
       else
         @effects[PBEffects::Metronome] = 0
       end
+    end
+    # Add to evolution counters
+    if @pokemon.isSpecies?(:PRIMEAPE) && @lastMoveUsed == :RAGEFIST
+      @pokemon.evolution_counter += 1
+    end
+    if @pokemon.isSpecies?(:STANTLER) && @lastMoveUsed == :PSYSHIELDBASH
+      @pokemon.evolution_counter += 1
     end
     # Record move as having been used
     @lastMoveUsed     = move.id
@@ -438,13 +459,14 @@ class Battle::Battler
       end
     end
     # Protean
-    if user.hasActiveAbility?([:LIBERO, :PROTEAN, :OMNIGENE]) &&
+    if user.hasActiveAbility?([:LIBERO, :PROTEAN, :OMNIGENE]) && !user.abilityUsedThisSwitchIn? &&
        !move.callsAnotherMove? && !move.snatched &&
        user.pbHasOtherType?(move.calcType) && !GameData::Type.get(move.calcType).pseudo_type
       @battle.pbShowAbilitySplash(user)
       user.pbChangeTypes(move.calcType)
       typeName = GameData::Type.get(move.calcType).name
       @battle.pbDisplay(_INTL("{1}'s type changed to {2}!", user.pbThis, typeName))
+      user.markAbilityUsedThisSwitchIn if Settings::MECHANICS_GENERATION >= 9
       @battle.pbHideAbilitySplash(user)
       # NOTE: The GF games say that if Curse is used by a non-Ghost-type
       #       Pokémon which becomes Ghost-type because of Protean, it should
@@ -471,7 +493,7 @@ class Battle::Battler
       user.lastMoveFailed = true
     else   # We have targets, or move doesn't use targets
       # Reset whole damage state, perform various success checks (not accuracy)
-      @battle.allBattlers.each do |b|
+      @battle.allBattlers(true).each do |b|
         b.droppedBelowHalfHP = false
         b.statsDropped = false
       end
@@ -493,7 +515,7 @@ class Battle::Battler
           elsif b.effects[PBEffects::BlackHoleActive] || b.effects[PBEffects::PortalReboundActive]
             magicCoater = b.index
             break
-          elsif b.hasActiveAbility?(:MAGICBOUNCE) && !@battle.moldBreaker &&
+          elsif b.hasActiveAbility?(:MAGICBOUNCE) && !b.beingMoldBroken? &&
                 !b.effects[PBEffects::MagicBounce]
             magicBouncer = b.index
             b.effects[PBEffects::MagicBounce] = true
@@ -515,7 +537,9 @@ class Battle::Battler
             @battle.pbDisplayBrief(_INTL("{1} moved first!",b.pbThis))
             @battle.pbHideAbilitySplash(b)
             b.lastRoundMoved = @battle.turnCount
+            @battle.clearStagesChangeRecords
             b.pbUseMove(@battle.choices[b.index])
+            @battle.checkStatChangeResponses
             destinybond = b.effects[PBEffects::DestinyBond]
             b.pbTakeEffectDamage(b.hp)
             # This effectively cancels the user's move if there are no targets left.
@@ -539,9 +563,11 @@ class Battle::Battler
           @battle.pbDisplayBrief(_INTL("{1}'s {2} allowed it to move first!", b.pbThis, b.itemName))
           b.pbConsumeItem
           b.lastRoundMoved = @battle.turnCount
+          @battle.clearStagesChangeRecords
           b.pbUseMove(@battle.choices[b.index])
+          @battle.checkStatChangeResponses
           # Re-displays the "X used Y!" message for the original user's move
-          move.pbDisplayUseMessage(self)
+          move.pbDisplayUseMessage(self) if !user.fainted?
         end
       end
       # Process each hit in turn
@@ -645,17 +671,19 @@ class Battle::Battler
       user.pbFaint if user.fainted?
       # External/general effects after all hits. Eject Button, Shell Bell, etc.
       pbEffectsAfterMove(user, targets, move, realNumHits)
-      @battle.allBattlers.each do |b|
+      @battle.allBattlers(true).each do |b|
         b.droppedBelowHalfHP = false
         b.statsDropped = false
       end
     end
     # End effect of Mold Breaker
     @battle.moldBreaker = false
+    # Effects that trigger upon a stat change happening
+    @battle.checkStatChangeResponses
     # Gain Exp
     @battle.pbGainExp
     # Battle Arena only - update skills
-    @battle.allBattlers.each { |b| @battle.successStates[b.index].updateSkill }
+    @battle.allBattlers(true).each { |b| @battle.successStates[b.index].updateSkill }
     # Shadow Pokémon triggering Hyper Mode
     pbHyperMode if @battle.choices[@index][0] != :None   # Not if self is replaced
     # End of move usage
@@ -672,7 +700,9 @@ class Battle::Battler
       b.effects[PBEffects::Instructed] = true
       if b.pbCanChooseMove?(@moves[idxMove], false)
         PBDebug.logonerr {
+          @battle.clearStagesChangeRecords
           b.pbUseMoveSimple(b.lastMoveUsed, b.lastRegularMoveTarget, idxMove, false)
+          @battle.checkStatChangeResponses
         }
         b.lastRoundMoved = oldLastRoundMoved
         @battle.pbJudge
@@ -707,9 +737,11 @@ class Battle::Battler
         end
         nextUser.effects[PBEffects::Dancer] = true
         if nextUser.pbCanChooseMove?(move, false)
+          @battle.clearStagesChangeRecords
           PBDebug.logonerr {
             nextUser.pbUseMoveSimple(move.id, preTarget)
           }
+          @battle.checkStatChangeResponses
           nextUser.lastRoundMoved = oldLastRoundMoved
           nextUser.effects[PBEffects::Outrage] = oldOutrage
           nextUser.currentMove = oldCurrentMove
@@ -774,6 +806,12 @@ class Battle::Battler
         next if b.damageState.unaffected
         # Check whether Substitute/Disguise will absorb the damage
         move.pbCheckDamageAbsorption(user, b)
+        # Tera Shell
+        if b.abilityActive?(true)
+          Battle::AbilityEffects.triggerOnTargetedForHit(
+            b.ability, user, b, move, hitNum, @battle
+          )
+        end
         # Calculate the damage against b
         # pbCalcDamage shows the "eat berry" animation for SE-weakening
         # berries, although the message about it comes after the additional
@@ -781,6 +819,7 @@ class Battle::Battler
         move.pbCalcDamage(user, b, targets.length)   # Stored in damageState.calcDamage
         # Lessen damage dealt because of False Swipe/Endure/etc.
         move.pbReduceDamage(user, b)   # Stored in damageState.hpLost
+        @battle.hitsTakenCounts[b.idxOwnSide][b.pokemonIndex] += 1 if !b.damageState.substitute
       end
     end
     # Show move animation (for this hit)
@@ -857,7 +896,7 @@ class Battle::Battler
       @battle.pbPriority(true).each { |b| b.pbItemHPHealCheck }
       # Animate battlers fainting (checks all battlers rather than just targets
       # because Flame Burst's splash damage affects non-targets)
-      @battle.pbPriority(true).each { |b| b.pbFaint if b&.fainted? }
+      @battle.pbPriority(true).each { |b| pbProcessMoveHit_CheckIfBattlerFaintedFromHit(move, user, b) }
     end
     @battle.pbJudgeCheckpoint(user, move)
     # Main effect (recoil/drain, etc.)
@@ -866,7 +905,7 @@ class Battle::Battler
       move.pbEffectAgainstTarget(user, b)
     end
     move.pbEffectGeneral(user)
-    targets.each { |b| b.pbFaint if b&.fainted? }
+    targets.each { |b| pbProcessMoveHit_CheckIfBattlerFaintedFromHit(move, user, b) }
     user.pbFaint if user.fainted?
     # Additional effect
     if !user.hasActiveAbility?([:SHEERFORCE, :MORALPACT])
@@ -919,6 +958,15 @@ class Battle::Battler
       pbProcessMoveHit(move, user, all_targets, 1, skipAccuracyCheck)
     end
     return true
+  end
+
+  def pbProcessMoveHit_CheckIfBattlerFaintedFromHit(move, user, target)
+    return if !target&.fainted?
+    target.pbFaint
+    if user.pokemon.isSpecies?(:BISHARP) &&
+       target.isSpecies?(:BISHARP) && target.item == :LEADERSCREST
+      user.pokemon.evolution_counter += 1
+    end
   end
 
   def wildfireStyleEffect(user, targets, move)

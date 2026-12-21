@@ -684,7 +684,6 @@ Irongrip
 Venom Powder
 Eggsplosion
 Foul Odor
-Pounce
 Tantrum
 Snivel
 Stretch Kick
@@ -854,3 +853,75 @@ Mystic Edge
 Counter Shield
 Bassquake
 Steel Smite
+Kowtow Cleave
+Ceaseless Edge
+Comeuppance
+Ruination
+Nihil Light
+Glaive Rush
+Fickle Beam
+Electro Shot
+Double Shock
+Electro Drift
+Supercell Slam
+Wildbolt Storm
+Thunderclap
+Springtide Storm
+Alluring Voice
+Axe Kick
+Collision Course
+Triple Arrows
+Upper Hand
+Armor Cannon
+Raging Fury
+Bitter Blade
+Torch Song
+Temper Flare
+Bleakwind Storm
+Bitter Malice
+Infernal Parade
+Last Respects
+Rage Fist
+Chloroblast
+Ivy Cudgel
+Matcha Gotcha
+Flower Trick
+Syrup Bomb
+Trailblaze
+Spicy Extract
+Headlong Rush
+Sandsear Storm
+Mountain Gale
+Ice Spinner
+Blood Moon
+Tera Starstorm
+Hyper Drill
+Raging Bull
+Population Bomb
+Malignant Chain
+Dire Claw
+Barb Barrage
+Mortal Spin
+Esper Wing
+Lumina Crash
+Psyblade
+Psychic Noise
+Mystical Power
+Psyshield Bash
+Twin Beam
+Mighty Cleave
+Stone Axe
+Salt Cure
+Gigaton Hammer
+Make It Rain
+Spin Out
+Tachyon Cutter
+Hard Press
+Wave Crash
+Aqua Step
+Hydro Steam
+Aqua Cutter
+Jet Punch
+Chilling Water
+Triple Dive
+Pounce

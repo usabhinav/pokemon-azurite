@@ -13,6 +13,11 @@ module Settings
   # Whether a move's physical/special category depends on the move itself as in
   # newer Gens (true), or on its type as in older Gens (false).
   MOVE_CATEGORY_PER_MOVE                      = (MECHANICS_GENERATION >= 4)
+  # Whether there are unique "It's extremely effective!"/"It's mostly
+  # ineffective..." messages for 4x and 0.25x type effectiveness (true) or those
+  # effectivenesses use the broader "It's super effective!"/"It's not very
+  # effective..." messages (false).
+  MORE_TYPE_EFFECTIVENESS_MESSAGES = (MECHANICS_GENERATION >= 9)
   # Whether critical hits do 1.5x damage and have 4 stages (true), or they do 2x
   # damage and have 5 stages as in Gen 5 (false). Also determines whether
   # critical hit rate can be copied by Transform/Psych Up.
@@ -28,6 +33,10 @@ module Settings
   MORE_TYPE_EFFECTS                   = (MECHANICS_GENERATION >= 6)
   # Whether weather caused by an ability lasts 5 rounds (true) or forever (false).
   FIXED_DURATION_WEATHER_FROM_ABILITY = (MECHANICS_GENERATION >= 6)
+  # Whether the in-battle hail weather is replaced by Snowstorm (from Gen 9+)
+  # instead. Affects the weather started by the Ability Snow Warning and the
+  # default battle weather if it is hailing in the overworld.
+  USE_SNOWSTORM_WEATHER_INSTEAD_OF_HAIL = (MECHANICS_GENERATION >= 9)
   # Whether X items (X Attack, etc.) raise their stat by 2 stages (true) or 1
   # (false).
   X_STAT_ITEMS_RAISE_BY_TWO_STAGES    = (MECHANICS_GENERATION >= 7)
@@ -37,6 +46,12 @@ module Settings
   # Whether Soul Dew powers up Psychic and Dragon-type moves by 20% (true) or
   # raises the holder's Special Attack and Special Defense by 50% (false).
   SOUL_DEW_POWERS_UP_TYPES            = (MECHANICS_GENERATION >= 7)
+  # Whether Greninja's Battle Bond ability makes it change into Ash-Greninja
+  # (false) or raises its Attack/Sp. Atk/Speed (true) when it knocks out a
+  # target. Either way, it only happens once per battle.
+  # Intentionally setting it to false in Azurite as we prefer to keep the
+  # transformation.
+  GRENINJA_BATTLE_BOND_RAISES_STATS   = false # (MECHANICS_GENERATION >= 9)
 
   #=============================================================================
 
@@ -71,6 +86,11 @@ module Settings
 
   #=============================================================================
 
+  # Whether a battle's default weather or default terrain can (false) or cannot
+  # (true) be overridden by an ability or move inducing another weather type.
+  # This doesn't apply to the primal weathers (harsh sun, heavy rain, strong
+  # winds), which can replace the default weather.
+  DEFAULT_WEATHER_AND_TERRAIN_CANNOT_BE_REPLACED = (MECHANICS_GENERATION >= 9)
   # Whether the Exp gained from beating a Pokémon should be scaled depending on
   # the gainer's level.
   SCALED_EXP_FORMULA                   = (MECHANICS_GENERATION == 5 || MECHANICS_GENERATION >= 7)
@@ -127,6 +147,8 @@ module Settings
     "ProtectUserFromDamagingMovesObstruct",              # Obstruct
     "ProtectUserFromTargetingMovesSpikyShield",          # Spiky Shield
     "ProtectUserBanefulBunker",                          # Baneful Bunker
+    "ProtectUserFromDamagingMovesSilkTrap",              # Silk Trap
+    "ProtectUserFromDamagingMovesBurningBulwark",        # Burning Bulwark
     "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack",  # Bark Armor
     "ProtectUserChangeUserTypeToIncomingAttackType",     # Refraction
     # Moves that call other moves

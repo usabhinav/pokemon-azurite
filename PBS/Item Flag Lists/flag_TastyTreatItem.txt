@@ -159,3 +159,5 @@ Light Seed
 Alolan Pancakes
 Pop Rock
 Risci Berry
+Syrupy Apple
+Mirror Herb

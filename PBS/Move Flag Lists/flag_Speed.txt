@@ -36,3 +36,6 @@ Wonder Room
 Rain Dance
 Lightspeed
 Crystal Shard
+Electro Drift
+Trailblaze
+Jet Punch

@@ -12,3 +12,9 @@ Headbutt
 Zen Headbutt
 Head Smash
 Iron Head
+Glaive Rush
+Headlong Rush
+Raging Bull
+Psyshield Bash
+Mighty Cleave
+Wave Crash

@@ -8,6 +8,8 @@ module Battle::ItemEffects
   DamageTaken                     = ItemHandlerHash.new
   HPHeal                          = ItemHandlerHash.new
   OnStatLoss                      = ItemHandlerHash.new
+  CopyStatChanges                 = ItemHandlerHash.new
+  StatLossImmunity                = ItemHandlerHash.new
   # Battler's status problem
   StatusCure                      = ItemHandlerHash.new
   # Priority and turn order
@@ -39,7 +41,9 @@ module Battle::ItemEffects
   # Weather and terrain
   WeatherExtender                 = ItemHandlerHash.new
   TerrainExtender                 = ItemHandlerHash.new   # Terrain Extender
-  TerrainStatBoost                = ItemHandlerHash.new
+  OnWeatherChange                 = ItemHandlerHash.new
+  OnTerrainChange                 = ItemHandlerHash.new
+  OnTrickRoomStarted              = ItemHandlerHash.new   # Room Service
   # End Of Round
   EndOfRoundHealing               = ItemHandlerHash.new
   EndOfRoundEffect                = ItemHandlerHash.new
@@ -47,6 +51,7 @@ module Battle::ItemEffects
   CertainSwitching                = ItemHandlerHash.new   # Shed Shell
   TrappingByTarget                = ItemHandlerHash.new   # None!
   OnSwitchIn                      = ItemHandlerHash.new   # Air Balloon
+  OnSwitchInDelayed               = ItemHandlerHash.new   # Booster Energy
   OnIntimidated                   = ItemHandlerHash.new   # Adrenaline Orb
   # Running from battle
   CertainEscapeFromBattle         = ItemHandlerHash.new   # Smoke Ball
@@ -82,6 +87,10 @@ module Battle::ItemEffects
 
   def self.triggerOnStatLoss(item, user, move_user, battle)
     return trigger(OnStatLoss, item, user, move_user, battle)
+  end
+
+  def self.triggerCopyStatChanges(item, battler, battle)
+    CopyStatChanges.trigger(item, battler, battle)
   end
 
   #=============================================================================
@@ -192,8 +201,16 @@ module Battle::ItemEffects
     return trigger(TerrainExtender, item, terrain, duration, battler, battle, ret: duration)
   end
 
-  def self.triggerTerrainStatBoost(item, battler, battle)
-    return trigger(TerrainStatBoost, item, battler, battle)
+  def self.triggerOnWeatherChange(item, battler, battle, old_weather)
+    return trigger(OnWeatherChange, item, battler, battle, old_weather)
+  end
+
+  def self.triggerOnTerrainChange(item, battler, battle, old_terrain)
+    return trigger(OnTerrainChange, item, battler, battle, old_terrain)
+  end
+
+  def self.triggerOnTrickRoomStarted(item, battler, battle)
+    OnTrickRoomStarted.trigger(item, battler, battle)
   end
 
   #=============================================================================
@@ -220,8 +237,16 @@ module Battle::ItemEffects
     OnSwitchIn.trigger(item, battler, battle)
   end
 
+  def self.triggerOnSwitchInDelayed(item, battler, battle)
+    OnSwitchInDelayed.trigger(item, battler, battle)
+  end
+
   def self.triggerOnIntimidated(item, battler, battle)
     return trigger(OnIntimidated, item, battler, battle)
+  end
+
+  def self.triggerStatLossImmunity(item, battler, stat, battle, show_messages)
+    return trigger(StatLossImmunity, item, battler, stat, battle, show_messages)
   end
 
   #=============================================================================
@@ -296,6 +321,7 @@ Battle::ItemEffects::WeightCalc.add(:FLOATSTONE,
 
 Battle::ItemEffects::DamageTaken.add(:RETREATORDER,
   proc { |ability, battler, move_user, battle|
+    next false if battler.effects[PBEffects::Commanding] >= 0
     next false if battler.effects[PBEffects::SkyDrop] >= 0 ||
             battler.inTwoTurnAttack?("TwoTurnAttackInvulnerableInSkyTargetCannotAct")   # Sky Drop
     next false if battle.pbAllFainted?(battler.idxOpposingSide)
@@ -405,9 +431,9 @@ Battle::ItemEffects::HPHeal.add(:IAPAPABERRY,
 Battle::ItemEffects::HPHeal.add(:LANSATBERRY,
   proc { |item, battler, battle, forced|
     next false if !forced && !battler.canConsumePinchBerry?
-    next false if battler.effects[PBEffects::FocusEnergy] >= 2
+    next false if battler.criticalHitRate >= 2
     battle.pbCommonAnimation("EatBerry", battler) if !forced
-    battler.effects[PBEffects::FocusEnergy] = 2
+    battler.setCriticalHitRate(2)
     itemName = GameData::Item.get(item).name
     if forced
       battle.pbDisplay(_INTL("{1} got pumped from the {2}!", battler.pbThis, itemName))
@@ -541,6 +567,7 @@ Battle::ItemEffects::HPHeal.add(:WIKIBERRY,
 #===============================================================================
 Battle::ItemEffects::OnStatLoss.add(:EJECTPACK,
   proc { |item, battler, move_user, battle|
+    next false if battler.effects[PBEffects::Commanding] >= 0
     next false if battler.effects[PBEffects::SkyDrop] >= 0 ||
                   battler.inTwoTurnAttack?("TwoTurnAttackInvulnerableInSkyTargetCannotAct")   # Sky Drop
     next false if battle.pbAllFainted?(battler.idxOpposingSide)
@@ -563,6 +590,36 @@ Battle::ItemEffects::OnStatLoss.add(:EJECTPACK,
     battle.moldBreaker = false if move_user && battler.index == move_user.index
     battle.pbOnBattlerEnteringBattle(battler.index)
     next true
+  }
+)
+
+#===============================================================================
+# CopyStatChanges handlers
+#===============================================================================
+
+Battle::ItemEffects::CopyStatChanges.add(:MIRRORHERB,
+  proc { |item, battler, battle|
+    raises = {}
+    GameData::Stat.each_battle { |stat| raises[stat.id] = 0 }
+    raises[:CRITICAL_HIT] = 0
+    battler.allOpposing.each do |b|
+      b.stagesChangeRecord[0].each_pair { |stat, increment| raises[stat] += increment }
+    end
+    next if raises.none? { |stat, increment| increment > 0 }
+    battle.pbCommonAnimation("UseItem", battler)
+    battle.pbDisplay(_INTL("{1} used its {2} to mirror its opponent's stat changes!",
+                           battler.pbThis, battler.itemName))
+    raises.each_pair do |stat, increment|
+      next if increment <= 0
+      if stat == :CRITICAL_HIT
+        battler.setCriticalHitRate(increment)
+        battle.pbDisplay(_INTL("{1} is getting pumped!", battler.pbThis))
+      else
+        battler.pbRaiseStatStage(stat, increment, battler)
+      end
+    end
+    battle.pbDisplay(_INTL("The {1} was used up...", battler.itemName))
+    battler.pbHeldItemTriggered(item)
   }
 )
 
@@ -669,14 +726,14 @@ Battle::ItemEffects::StatusCure.add(:MENTALHERB,
       end
       battler.pbCureAttract
     end
-    battle.pbDisplay(_INTL("{1}'s taunt wore off!", battler.pbThis)) if battler.effects[PBEffects::Taunt] > 0
+    battle.pbDisplay(_INTL("{1} shook off the taunt!", battler.pbThis)) if battler.effects[PBEffects::Taunt] > 0
     battler.effects[PBEffects::Taunt] = 0
     battle.pbDisplay(_INTL("{1}'s encore ended!", battler.pbThis)) if battler.effects[PBEffects::Encore] > 0
     battler.effects[PBEffects::Encore]     = 0
     battler.effects[PBEffects::EncoreMove] = nil
-    battle.pbDisplay(_INTL("{1}'s torment wore off!", battler.pbThis)) if battler.effects[PBEffects::Torment]
+    battle.pbDisplay(_INTL("{1} is no longer tormented!", battler.pbThis)) if battler.effects[PBEffects::Torment]
     battler.effects[PBEffects::Torment] = false
-    battle.pbDisplay(_INTL("{1} is no longer disabled!", battler.pbThis)) if battler.effects[PBEffects::Disable] > 0
+    battle.pbDisplay(_INTL("{1} move is no longer disabled!", battler.pbOfThis)) if battler.effects[PBEffects::Disable] > 0
     battler.effects[PBEffects::Disable] = 0
     battle.pbDisplay(_INTL("{1}'s Heal Block wore off!", battler.pbThis)) if battler.effects[PBEffects::HealBlock] > 0
     battler.effects[PBEffects::HealBlock] = 0
@@ -822,7 +879,7 @@ Battle::ItemEffects::MoveImmunity.add(:LIGHTBATTERY,
     next false if ![:PLUSLE, :MINUN].include?(target.species)
     next false if type != :ELECTRIC
     battle.pbDisplay(_INTL("{1}'s {2} made {3} ineffective!", target.pbThis, target.itemName, move.name))
-    battle.eachSameSideBattler(target.index) do |b|
+    battle.eachSameSideBattler(target.index, true) do |b|
       if b.pbCanRaiseStatStage?(:ATTACK, b)
         b.pbRaiseStatStage(:ATTACK, 1, b)
       end
@@ -916,6 +973,8 @@ Battle::ItemEffects::DamageCalcFromUser.add(:ADAMANTORB,
   }
 )
 
+Battle::ItemEffects::DamageCalcFromUser.copy(:ADAMANTORB, :ADAMANTCRYSTAL)
+
 Battle::ItemEffects::DamageCalcFromUser.add(:BLACKBELT,
   proc { |item, user, target, move, mults, baseDmg, type|
     mults[:base_damage_multiplier] *= 1.2 if type == :FIGHTING
@@ -931,6 +990,12 @@ Battle::ItemEffects::DamageCalcFromUser.add(:BLACKGLASSES,
 )
 
 Battle::ItemEffects::DamageCalcFromUser.copy(:BLACKGLASSES, :DREADPLATE)
+
+Battle::ItemEffects::DamageCalcFromUser.add(:PUNCHINGGLOVE,
+  proc { |item, user, target, move, mults, baseDmg, type|
+    mults[:base_damage_multiplier] *= 1.1 if move.punchingMove?
+  }
+)
 
 Battle::ItemEffects::DamageCalcFromUser.add(:BUGGEM,
   proc { |item, user, target, move, mults, baseDmg, type|
@@ -1044,6 +1109,8 @@ Battle::ItemEffects::DamageCalcFromUser.add(:GRISEOUSORB,
   }
 )
 
+Battle::ItemEffects::DamageCalcFromUser.copy(:GRISEOUSORB, :GRISEOUSCORE)
+
 Battle::ItemEffects::DamageCalcFromUser.add(:GROUNDGEM,
   proc { |item, user, target, move, mults, baseDmg, type|
     user.pbMoveTypePoweringUpGem(:GROUND, move, type, mults)
@@ -1087,6 +1154,8 @@ Battle::ItemEffects::DamageCalcFromUser.add(:LUSTROUSORB,
     end
   }
 )
+
+Battle::ItemEffects::DamageCalcFromUser.copy(:LUSTROUSORB, :LUSTROUSGLOBE)
 
 Battle::ItemEffects::DamageCalcFromUser.add(:MAGNET,
   proc { |item, user, target, move, mults, baseDmg, type|
@@ -1152,6 +1221,8 @@ Battle::ItemEffects::DamageCalcFromUser.add(:PIXIEPLATE,
     mults[:base_damage_multiplier] *= 1.2 if type == :FAIRY
   }
 )
+
+Battle::ItemEffects::DamageCalcFromUser.copy(:PIXIEPLATE, :FAIRYFEATHER)
 
 Battle::ItemEffects::DamageCalcFromUser.add(:POISONBARB,
   proc { |item, user, target, move, mults, baseDmg, type|
@@ -1339,6 +1410,14 @@ Battle::ItemEffects::DamageCalcFromUser.add(:COUNTERFORMAMULET,
     end
   }
 )
+
+Battle::ItemEffects::DamageCalcFromUser.add(:CORNERSTONEMASK,
+  proc { |item, user, target, move, mults, power, type|
+    mults[:power_multiplier] *= 1.2 if user.isSpecies?(:OGERPON)
+  }
+)
+
+Battle::ItemEffects::DamageCalcFromUser.copy(:CORNERSTONEMASK, :HEARTHFLAMEMASK, :WELLSPRINGMASK)
 
 #===============================================================================
 # DamageCalcFromTarget handlers
@@ -1865,6 +1944,8 @@ Battle::ItemEffects::AfterMoveUseFromTarget.add(:EJECTBUTTON,
     next if !switched_battlers.empty?
     next if battle.pbAllFainted?(battler.idxOpposingSide)
     next if !battle.pbCanChooseNonActive?(battler.index)
+    next if battler.effects[PBEffects::Commanding] >= 0 ||
+            battler.effects[PBEffects::CommandedBy] >= 0
     battle.pbCommonAnimation("UseItem", battler)
     battle.pbDisplay(_INTL("{1} is switched out with the {2}!", battler.pbThis, battler.itemName))
     battler.pbConsumeItem(true, false)
@@ -1887,20 +1968,7 @@ Battle::ItemEffects::AfterMoveUseFromTarget.add(:REDCARD,
     battle.pbDisplay(_INTL("{1} held up its {2} against {3}!",
        battler.pbThis, battler.itemName, user.pbThis(true)))
     battler.pbConsumeItem
-    if user.hasActiveAbility?(:SUCTIONCUPS) && !battle.moldBreaker
-      battle.pbShowAbilitySplash(user)
-      if Battle::Scene::USE_ABILITY_SPLASH
-        battle.pbDisplay(_INTL("{1} anchors itself!", user.pbThis))
-      else
-        battle.pbDisplay(_INTL("{1} anchors itself with {2}!", user.pbThis, user.abilityName))
-      end
-      battle.pbHideAbilitySplash(user)
-      next
-    end
-    if user.effects[PBEffects::Ingrain]
-      battle.pbDisplay(_INTL("{1} anchored itself with its roots!", user.pbThis))
-      next
-    end
+    next if !user.canBeForcedOutOfBattle?
     battle.pbRecallAndReplace(user.index, newPkmn, true)
     battle.pbDisplay(_INTL("{1} was dragged out!", user.pbThis))
     battle.pbClearChoice(user.index)   # Replacement Pokémon does nothing this round
@@ -2171,6 +2239,8 @@ Battle::ItemEffects::OnEndOfUsingMoveStatRestore.add(:WHITEHERB,
     reducedStats = false
     GameData::Stat.each_battle do |s|
       next if battler.stages[s.id] >= 0
+      battler.stagesChangeRecord[0][s.id] ||= 0
+      battler.stagesChangeRecord[0][s.id] -= battler.stages[s.id]
       battler.stages[s.id] = 0
       battler.statsRaisedThisRound = true
       reducedStats = true
@@ -2263,7 +2333,7 @@ Battle::ItemEffects::WeatherExtender.add(:HEATROCK,
 
 Battle::ItemEffects::WeatherExtender.add(:ICYROCK,
   proc { |item, weather, duration, battler, battle|
-    next 8 if weather == :Hail
+    next 8 if [:Hail, :Snowstorm].include?(weather)
   }
 )
 
@@ -2284,11 +2354,67 @@ Battle::ItemEffects::TerrainExtender.add(:TERRAINEXTENDER,
 )
 
 #===============================================================================
-# TerrainStatBoost handlers
+# OnWeatherChange handlers
 #===============================================================================
 
-Battle::ItemEffects::TerrainStatBoost.add(:ELECTRICSEED,
-  proc { |item, battler, battle|
+Battle::ItemEffects::OnWeatherChange.add(:BOOSTERENERGY,
+  proc { |item, battler, battle, old_weather|
+    next false if battler.effects[PBEffects::Transform]
+    next false if battler.effects[PBEffects::ParadoxStat]
+    next false if battler.effects[PBEffects::BoosterEnergy]
+    next false if !battler.hasActiveAbility?(:PROTOSYNTHESIS)
+    next false if ![:Sun, :HarshSun].include?(battle.pbWeather)
+    best = nil
+    GameData::Stat.each_main_battle do |stat|
+      value = battler.stat_with_stages(stat.id)
+      best = [stat.id, value] if !best || value > best[1]
+    end
+    battler.effects[PBEffects::ParadoxStat] = best[0]
+    battler.effects[PBEffects::BoosterEnergy] = true
+    battle.pbCommonAnimation("UseItem", battler)
+    battle.pbDisplay(_INTL("The {1} was used up...", GameData::Item.get(item).name))
+    battle.pbShowAbilitySplash(battler)
+    battle.pbDisplay(_INTL("{1} used its {2} to activate {3}!",
+                           battler.pbThis, GameData::Item.get(item).name, battler.abilityName))
+    battle.pbDisplay(_INTL("{1} {2} was heightened!", battler.pbOfThis, GameData::Stat.get(best[0]).name))
+    battle.pbHideAbilitySplash(battler)
+    battler.pbHeldItemTriggered(item)
+    next true
+  }
+)
+
+#===============================================================================
+# OnTerrainChange handlers
+#===============================================================================
+
+Battle::ItemEffects::OnTerrainChange.add(:BOOSTERENERGY,
+  proc { |item, battler, battle, old_terrain|
+    next false if battler.effects[PBEffects::Transform]
+    next false if battler.effects[PBEffects::ParadoxStat]
+    next false if battler.effects[PBEffects::BoosterEnergy]
+    next false if !battler.hasActiveAbility?(:QUARKDRIVE)
+    next false if battle.field.terrain != :Electric
+    best = nil
+    GameData::Stat.each_main_battle do |stat|
+      value = battler.stat_with_stages(stat.id)
+      best = [stat.id, value] if !best || value > best[1]
+    end
+    battler.effects[PBEffects::ParadoxStat] = best[0]
+    battler.effects[PBEffects::BoosterEnergy] = true
+    battle.pbCommonAnimation("UseItem", battler)
+    battle.pbDisplay(_INTL("The {1} was used up...", GameData::Item.get(item).name))
+    battle.pbShowAbilitySplash(battler)
+    battle.pbDisplay(_INTL("{1} used its {2} to activate {3}!",
+                           battler.pbThis, GameData::Item.get(item).name, battler.abilityName))
+    battle.pbDisplay(_INTL("{1} {2} was heightened!", battler.pbOfThis, GameData::Stat.get(best[0]).name))
+    battle.pbHideAbilitySplash(battler)
+    battler.pbHeldItemTriggered(item)
+    next true
+  }
+)
+
+Battle::ItemEffects::OnTerrainChange.add(:ELECTRICSEED,
+  proc { |item, battler, battle, old_terrain|
     next false if battle.field.terrain != :Electric
     next false if !battler.pbCanRaiseStatStage?(:DEFENSE, battler)
     itemName = GameData::Item.get(item).name
@@ -2297,8 +2423,8 @@ Battle::ItemEffects::TerrainStatBoost.add(:ELECTRICSEED,
   }
 )
 
-Battle::ItemEffects::TerrainStatBoost.add(:GRASSYSEED,
-  proc { |item, battler, battle|
+Battle::ItemEffects::OnTerrainChange.add(:GRASSYSEED,
+  proc { |item, battler, battle, old_terrain|
     next false if battle.field.terrain != :Grassy
     next false if !battler.pbCanRaiseStatStage?(:DEFENSE, battler)
     itemName = GameData::Item.get(item).name
@@ -2307,8 +2433,8 @@ Battle::ItemEffects::TerrainStatBoost.add(:GRASSYSEED,
   }
 )
 
-Battle::ItemEffects::TerrainStatBoost.add(:MISTYSEED,
-  proc { |item, battler, battle|
+Battle::ItemEffects::OnTerrainChange.add(:MISTYSEED,
+  proc { |item, battler, battle, old_terrain|
     next false if battle.field.terrain != :Misty
     next false if !battler.pbCanRaiseStatStage?(:SPECIAL_DEFENSE, battler)
     itemName = GameData::Item.get(item).name
@@ -2317,13 +2443,28 @@ Battle::ItemEffects::TerrainStatBoost.add(:MISTYSEED,
   }
 )
 
-Battle::ItemEffects::TerrainStatBoost.add(:PSYCHICSEED,
-  proc { |item, battler, battle|
+Battle::ItemEffects::OnTerrainChange.add(:PSYCHICSEED,
+  proc { |item, battler, battle, old_terrain|
     next false if battle.field.terrain != :Psychic
     next false if !battler.pbCanRaiseStatStage?(:SPECIAL_DEFENSE, battler)
     itemName = GameData::Item.get(item).name
     battle.pbCommonAnimation("UseItem", battler)
     next battler.pbRaiseStatStageByCause(:SPECIAL_DEFENSE, 1, battler, itemName)
+  }
+)
+
+#===============================================================================
+# OnTrickRoomStarted handlers
+#===============================================================================
+
+Battle::ItemEffects::OnTrickRoomStarted.add(:ROOMSERVICE,
+  proc { |item, battler, battle|
+    next if battle.field.effects[PBEffects::TrickRoom] == 0
+    next if battle.pbCheckGlobalCosmoCube.nil?
+    next if !battler.pbCanLowerStatStage?(:SPEED)
+    battle.pbCommonAnimation("UseItem", battler)
+    battler.pbLowerStatStage(:SPEED, 1, nil)
+    battler.pbConsumeItem
   }
 )
 
@@ -2420,22 +2561,11 @@ Battle::ItemEffects::OnSwitchIn.add(:AIRBALLOON,
   }
 )
 
-Battle::ItemEffects::OnSwitchIn.add(:ROOMSERVICE,
-  proc { |item, battler, battle|
-    next if battle.field.effects[PBEffects::TrickRoom] == 0 || battle.pbCheckGlobalCosmoCube
-    next if !battler.pbCanLowerStatStage?(:SPEED)
-    battle.pbCommonAnimation("UseItem", battler)
-    battler.pbLowerStatStage(:SPEED, 1, nil)
-    battler.pbConsumeItem
-  }
-)
-
 Battle::ItemEffects::OnSwitchIn.add(:PECULIARMIRROR,
   proc { |item,battler,battle|
     choices = []
     battle.allOtherSideBattlers(battler.index).each do |b|
-      next if b.ungainableAbility? ||
-              [:POWEROFALCHEMY, :RECEIVER, :TRACE].include?(b.ability_id)
+      next if b.ungainableAbility?
       choices.push(b)
     end
     if choices.length>0
@@ -2495,6 +2625,18 @@ Battle::ItemEffects::OnSwitchIn.add(:RIDDLESBOOK,
 )
 
 #===============================================================================
+# OnSwitchInDelayed handlers
+#===============================================================================
+
+Battle::ItemEffects::OnSwitchInDelayed.add(:BOOSTERENERGY,
+  proc { |item, battler, battle|
+    next if battler.effects[PBEffects::ParadoxStat]
+    Battle::ItemEffects.triggerOnWeatherChange(item, battler, battle, battle.field.weather)
+    Battle::ItemEffects.triggerOnTerrainChange(item, battler, battle, battle.field.terrain)
+  }
+)
+
+#===============================================================================
 # OnIntimidated handlers
 #===============================================================================
 
@@ -2513,6 +2655,18 @@ Battle::ItemEffects::OnIntimidated.add(:ADRENALINEORB,
 
 Battle::ItemEffects::CertainEscapeFromBattle.add(:SMOKEBALL,
   proc { |item, battler|
+    next true
+  }
+)
+
+#===============================================================================
+# StatLossImmunity handlers
+#===============================================================================
+
+Battle::ItemEffects::StatLossImmunity.add(:CLEARAMULET,
+  proc { |item, battler, stat, battle, showMessages|
+    battle.pbDisplay(_INTL("The effects of {1} {2} prevent its stats from being lowered!",
+                           battler.pbOfThis, GameData::Item.get(item).name)) if showMessages
     next true
   }
 )

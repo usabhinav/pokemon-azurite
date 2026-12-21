@@ -50,8 +50,8 @@ class Battle::Move
         ret = Effectiveness::NORMAL_EFFECTIVE_ONE
       end
       # Foresight
-      if (user.hasActiveAbility?(:SCRAPPY) || target.effects[PBEffects::Foresight]) &&
-         defType == :GHOST
+      if (user.hasActiveAbility?(:SCRAPPY) || user.hasActiveAbility?(:MINDSEYE) ||
+          target.effects[PBEffects::Foresight]) && defType == :GHOST
         ret = Effectiveness::NORMAL_EFFECTIVE_ONE
       end
       # Miracle Eye
@@ -282,7 +282,7 @@ class Battle::Move
         b.ability, modifiers, user, target, self, @calcType
       )
     end
-    if target.abilityActive? && !@battle.moldBreaker
+    if target.abilityActive? && !target.beingMoldBroken?
       Battle::AbilityEffects.triggerAccuracyCalcFromTarget(
         target.ability, modifiers, user, target, self, @calcType
       )
@@ -307,7 +307,7 @@ class Battle::Move
       user.effects[PBEffects::MicleBerry] = false
       modifiers[:accuracy_multiplier] *= 1.2
     end
-    if user.effectiveWeather == :Thunderstorm && @calcType == :ELECTRIC
+    if user.effectiveWeather == :Thunderstorm && !user.hasActiveAbility?(:MEGASOL) && @calcType == :ELECTRIC
       modifiers[:accuracy_multiplier] *= 1.1
     end
     if @battle.field.effects[PBEffects::Darkened] && ![:DARK, :LIGHT, :FIRE, :COSMIC, :ELECTRIC].include?(@calcType)
@@ -337,7 +337,7 @@ class Battle::Move
     if c >= 0 && user.abilityActive?
       c = Battle::AbilityEffects.triggerCriticalCalcFromUser(user.ability, user, target, c)
     end
-    if c >= 0 && target.abilityActive? && !@battle.moldBreaker
+    if c >= 0 && target.abilityActive? && !target.beingMoldBroken?
       c = Battle::AbilityEffects.triggerCriticalCalcFromTarget(target.ability, user, target, c)
     end
     # Item effects that alter critical hit rate
@@ -363,7 +363,7 @@ class Battle::Move
     return true if user.hasActiveItem?(:BERSERKERBRACELET)
     return true if target.effects[PBEffects::DropGuardActive]
     c += 1 if highCriticalRate?
-    c += user.effects[PBEffects::FocusEnergy]
+    c += user.criticalHitRate
     c += 1 if user.effects[PBEffects::WarCryActive]
 	  c += 1 if user.hasActiveItem?(:CHOICESCOPE) && (self.accuracy == 0 || self.accuracy == 100)
     c += 1 if user.inHyperMode? && @type == :SHADOW
@@ -419,7 +419,7 @@ class Battle::Move
     baseDmg = pbBaseDamage(@baseDamage, user, target)
     # Calculate user's attack stat
     atk, atkStage = pbGetAttackStats(user, target)
-    if !target.hasActiveAbility?(:UNAWARE) || @battle.moldBreaker
+    if !target.hasActiveAbility?(:UNAWARE) || target.beingMoldBroken?
       atkStage = 6 if target.damageState.critical && atkStage < 6
       atk = (atk.to_f * stageMul[atkStage] / stageDiv[atkStage]).floor
     end
@@ -460,36 +460,57 @@ class Battle::Move
         multipliers[:base_damage_multiplier] *= 4 / 3.0
       end
     end
+    # Treasures of Ruin
+    if @battle.pbCheckGlobalAbility(:TABLETSOFRUIN) && user.ability_id != :TABLETSOFRUIN
+      multipliers[:base_damage_multiplier] *= 3 / 4.0 if pbPhysicalMove?(user)
+    end
+    if @battle.pbCheckGlobalAbility(:VESSELOFRUIN) && user.ability_id != :VESSELOFRUIN
+      multipliers[:base_damage_multiplier] *= 3 / 4.0 if pbSpecialMove?(user)
+    end
+    if @battle.pbCheckGlobalAbility(:SWORDOFRUIN) && target.ability_id != :SWORDOFRUIN
+      if @battle.field.effects[PBEffects::WonderRoom] > 0
+        multipliers[:defense_multiplier] *= 3 / 4.0 if pbSpecialMove?(user)
+      else
+        multipliers[:defense_multiplier] *= 3 / 4.0 if pbPhysicalMove?(user)
+      end
+    end
+    if @battle.pbCheckGlobalAbility(:BEADSOFRUIN) && target.ability_id != :BEADSOFRUIN
+      if @battle.field.effects[PBEffects::WonderRoom] > 0
+        multipliers[:defense_multiplier] *= 3 / 4.0 if pbPhysicalMove?(user)
+      else
+        multipliers[:defense_multiplier] *= 3 / 4.0 if pbSpecialMove?(user)
+      end
+    end
     # Ability effects that alter damage
     if user.abilityActive?
       Battle::AbilityEffects.triggerDamageCalcFromUser(
         user.ability, user, target, self, multipliers, baseDmg, type
       )
     end
-    if !@battle.moldBreaker
-      # NOTE: It's odd that the user's Mold Breaker prevents its partner's
-      #       beneficial abilities (i.e. Flower Gift boosting Atk), but that's
-      #       how it works.
-      user.allAllies.each do |b|
-        next if !b.abilityActive?
-        Battle::AbilityEffects.triggerDamageCalcFromAlly(
-          b.ability, user, target, self, multipliers, baseDmg, type
-        )
-      end
-      if target.abilityActive?
+    # NOTE: It's odd that the user's Mold Breaker prevents its partner's
+    #       beneficial abilities (i.e. Flower Gift boosting Atk), but that's
+    #       how it works.
+    user.allAllies.each do |b|
+      next if !b.abilityActive? || b.beingMoldBroken?
+      Battle::AbilityEffects.triggerDamageCalcFromAlly(
+        b.ability, user, target, self, multipliers, baseDmg, type
+      )
+    end
+    if target.abilityActive?
+      if !target.beingMoldBroken?
         Battle::AbilityEffects.triggerDamageCalcFromTarget(
           target.ability, user, target, self, multipliers, baseDmg, type
         )
-        Battle::AbilityEffects.triggerDamageCalcFromTargetNonIgnorable(
-          target.ability, user, target, self, multipliers, baseDmg, type
-        )
       end
-      target.allAllies.each do |b|
-        next if !b.abilityActive?
-        Battle::AbilityEffects.triggerDamageCalcFromTargetAlly(
-          b.ability, user, target, self, multipliers, baseDmg, type
-        )
-      end
+      Battle::AbilityEffects.triggerDamageCalcFromTargetNonIgnorable(
+        target.ability, user, target, self, multipliers, baseDmg, type
+      )
+    end
+    target.allAllies.each do |b|
+      next if !b.abilityActive? || b.beingMoldBroken?
+      Battle::AbilityEffects.triggerDamageCalcFromTargetAlly(
+        b.ability, user, target, self, multipliers, baseDmg, type
+      )
     end
     # Item effects that alter damage
     if user.itemActive?
@@ -515,6 +536,9 @@ class Battle::Move
     end
     if user.effects[PBEffects::Charge] > 0 && type == :ELECTRIC
       multipliers[:base_damage_multiplier] *= 2
+    end
+    if target.effects[PBEffects::Vulnerable]
+      multipliers[:final_damage_multiplier] *= 2
     end
     # Mud Sport
     if type == :ELECTRIC
@@ -581,13 +605,20 @@ class Battle::Move
       multipliers[:final_damage_multiplier] *= 0.75
     end
     # Weather
-    case user.effectiveWeather
+    weather_type = target.effectiveWeather
+    weather_type = :Sun if user.hasActiveAbility?(:MEGASOL)
+    case weather_type
     when :Sun, :HarshSun
       case type
       when :FIRE
         multipliers[:final_damage_multiplier] *= 1.5
       when :WATER
-        multipliers[:final_damage_multiplier] /= 2
+        if @function == "IncreasePowerInSun" &&
+           ([:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL))
+          multipliers[:final_damage_multiplier] *= 1.5
+        else
+          multipliers[:final_damage_multiplier] /= 2
+        end
       end
     when :Rain, :HeavyRain, :Thunderstorm
       case type
@@ -600,6 +631,10 @@ class Battle::Move
       end
     when :Sandstorm
       if target.pbHasType?(:ROCK) && (pbSpecialMove?(user) || @function == "UseTargetSpDefInsteadOfTargetDefense") && @function != "UseTargetDefenseInsteadOfTargetSpDef"
+        multipliers[:defense_multiplier] *= 1.5
+      end
+    when :Snowstorm
+      if target.pbHasType?(:ICE) && (pbPhysicalMove?(user) || @function_code == "UseTargetDefenseInsteadOfTargetSpDef") && @function != "UseTargetSpDefInsteadOfTargetDefense"
         multipliers[:defense_multiplier] *= 1.5
       end
     end
@@ -639,19 +674,17 @@ class Battle::Move
       multipliers[:final_damage_multiplier] *= 0.5
     end
     # Monarch
-    if !@battle.moldBreaker
-      battlersAndParty = @battle.pbGetBattlersAndParty(user.index)
-      for b in battlersAndParty[0]
-        next if b.fainted?
-        if b.hasActiveAbility?(:MONARCH) && user.pbTypes(true).intersection(b.pbTypes(true)).length > 0
-          multipliers[:final_damage_multiplier] *= 1.25
-        end
+    battlersAndParty = @battle.pbGetBattlersAndParty(user.index)
+    for b in battlersAndParty[0]
+      next if b.fainted?
+      if b.hasActiveAbility?(:MONARCH) && !b.beingMoldBroken? && user.pbTypes(true).intersection(b.pbTypes(true)).length > 0
+        multipliers[:final_damage_multiplier] *= 1.25
       end
-      for p in battlersAndParty[1]
-        next if !p || p.egg? || p.fainted?
-        if p.hasAbility?(:MONARCH) && user.pbTypes(true).intersection(p.types).length > 0
-          multipliers[:final_damage_multiplier] *= 1.25
-        end
+    end
+    for p in battlersAndParty[1]
+      next if !p || p.egg? || p.fainted?
+      if p.hasAbility?(:MONARCH) && user.pbTypes(true).intersection(p.types).length > 0
+        multipliers[:final_damage_multiplier] *= 1.25
       end
     end
     # Type effectiveness
@@ -665,22 +698,22 @@ class Battle::Move
     if !ignoresReflect? && !target.damageState.critical &&
        !user.hasActiveAbility?(:INFILTRATOR)
       if target.pbOwnSide.effects[PBEffects::AuroraVeil] > 0
-        if @battle.pbSideBattlerCount(target) > 1
-          multipliers[:final_damage_multiplier] *= 2 / 3.0
-        else
+        if @battle.singleBattle?
           multipliers[:final_damage_multiplier] /= 2
+        else
+          multipliers[:final_damage_multiplier] *= 2 / 3.0
         end
       elsif target.pbOwnSide.effects[PBEffects::Reflect] > 0 && pbPhysicalMove?(user)
-        if @battle.pbSideBattlerCount(target) > 1
-          multipliers[:final_damage_multiplier] *= 2 / 3.0
-        else
+        if @battle.singleBattle?
           multipliers[:final_damage_multiplier] /= 2
+        else
+          multipliers[:final_damage_multiplier] *= 2 / 3.0
         end
       elsif target.pbOwnSide.effects[PBEffects::LightScreen] > 0 && pbSpecialMove?(user)
-        if @battle.pbSideBattlerCount(target) > 1
-          multipliers[:final_damage_multiplier] *= 2 / 3.0
-        else
+        if @battle.singleBattle?
           multipliers[:final_damage_multiplier] /= 2
+        else
+          multipliers[:final_damage_multiplier] *= 2 / 3.0
         end
       end
     end
@@ -741,7 +774,7 @@ class Battle::Move
   # Additional effect chance
   #=============================================================================
   def pbAdditionalEffectChance(user, target, effectChance = 0)
-    return 0 if target.hasActiveAbility?(:SHIELDDUST) && !@battle.moldBreaker
+    return 0 if target.hasActiveAbility?(:SHIELDDUST) && !target.beingMoldBroken?
     ret = (effectChance > 0) ? effectChance : @addlEffect
     if (Settings::MECHANICS_GENERATION >= 6 || @function != "EffectDependsOnEnvironment") &&
        (user.hasActiveAbility?(:SERENEGRACE) || user.pbOwnSide.effects[PBEffects::Rainbow] > 0 || user.effects[PBEffects::Encourage])
@@ -755,7 +788,8 @@ class Battle::Move
   #       not here.
   def pbFlinchChance(user, target)
     return 0 if flinchingMove?
-    return 0 if target.hasActiveAbility?(:SHIELDDUST) && !@battle.moldBreaker
+    return 0 if !target.affectedByAdditionalEffects?
+    return 0 if target.hasActiveAbility?(:SHIELDDUST) && !target.beingMoldBroken?
     ret = 0
     if user.hasActiveAbility?(:STENCH, true) ||
        user.hasActiveItem?([:KINGSROCK, :RAZORFANG], true)

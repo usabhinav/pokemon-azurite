@@ -33,3 +33,7 @@ Stone Blade
 Warp Strike
 Bright Blade
 Glass Blade
+Triple Arrows
+Ivy Cudgel
+Esper Wing
+Aqua Cutter

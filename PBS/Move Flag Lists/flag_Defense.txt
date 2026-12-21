@@ -40,3 +40,6 @@ Pollen Shield
 Charged Spikes
 Bark Armor
 Scrunch
+Silk Trap
+Burning Bulwark
+Shelter

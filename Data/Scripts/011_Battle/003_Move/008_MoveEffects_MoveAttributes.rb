@@ -69,6 +69,7 @@ end
 #===============================================================================
 class Battle::Move::LowerTargetHP20 < Battle::Move
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     target.pbReduceHP(20, false)
     @battle.pbDisplay(_INTL("Some crystal shards hit {1}!", target.pbThis(true)))
   end
@@ -83,7 +84,7 @@ class Battle::Move::OHKO < Battle::Move::FixedDamageMove
       @battle.pbDisplay(_INTL("{1} is unaffected!", target.pbThis)) if show_message
       return true
     end
-    if target.hasActiveAbility?(:STURDY) && !@battle.moldBreaker
+    if target.hasActiveAbility?(:STURDY) && !target.beingMoldBroken?
       if show_message
         @battle.pbShowAbilitySplash(target)
         if Battle::Scene::USE_ABILITY_SPLASH
@@ -183,7 +184,7 @@ class Battle::Move::OHKOIfTargetLessThan30PercentOfTotalHPAndHalveUserDefenseThi
   def shouldTriggerOHKO(user, target)
     return target.hp < (target.totalhp * 0.3).ceil &&
            target.level <= user.level &&
-           !(target.hasActiveAbility?(:STURDY) && !@battle.moldBreaker)
+           !(target.hasActiveAbility?(:STURDY) && !target.beingMoldBroken?)
   end
 end
 
@@ -297,6 +298,15 @@ end
 class Battle::Move::PowerHigherWithTargetHP < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
     return [120 * target.hp / target.totalhp, 1].max
+  end
+end
+
+#===============================================================================
+# Power increases with the target's HP. (Hard Press)
+#===============================================================================
+class Battle::Move::PowerHigherWithTargetHP100 < Battle::Move
+  def pbBaseDamage(baseDmg, user, target)
+    return [100 * target.hp / target.totalhp, 1].max
   end
 end
 
@@ -548,12 +558,12 @@ end
 class Battle::Move::PowerHigherAndAccuracyHigherInSunlight < Battle::Move
   def pbBaseAccuracy(user, target)
     ret = super
-    ret = [(ret * 1.5).floor, 100].min if [:Sun, :HarshSun].include?(user.effectiveWeather)
+    ret = [(ret * 1.5).floor, 100].min if [:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL)
     return ret
   end
 
   def pbBaseDamage(baseDmg, user, target)
-    baseDmg = (baseDmg * 1.5).floor if [:Sun, :HarshSun].include?(user.effectiveWeather)
+    baseDmg = (baseDmg * 1.5).floor if [:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL)
     return baseDmg
   end
 end
@@ -580,6 +590,7 @@ end
 #===============================================================================
 class Battle::Move::PowerHigherWithSunnyWeather < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
+    return baseDmg * 2 if user.hasActiveAbility?(:MEGASOL)
     case user.effectiveWeather
     when :HarshSun
       baseDmg = (baseDmg * 2.5).floor
@@ -672,10 +683,7 @@ end
 #===============================================================================
 class Battle::Move::DoublePowerIfTargetPoisoned < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
-    if target.poisoned? &&
-       (target.effects[PBEffects::Substitute] == 0 || ignoresSubstitute?(user))
-      baseDmg *= 2
-    end
+    baseDmg *= 2 if target.poisoned?
     return baseDmg
   end
 end
@@ -708,10 +716,7 @@ end
 #===============================================================================
 class Battle::Move::DoublePowerIfTargetStatusProblem < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
-    if target.pbHasAnyStatus? &&
-       (target.effects[PBEffects::Substitute] == 0 || ignoresSubstitute?(user))
-      baseDmg *= 2
-    end
+    baseDmg *= 2 if target.pbHasAnyStatus?
     return baseDmg
   end
 end
@@ -1136,7 +1141,7 @@ class Battle::Move::StartWeakenDamageAgainstUserSideIfHail < Battle::Move
   def canSnatch?; return true; end
 
   def pbMoveFailed?(user, targets)
-    if user.effectiveWeather != :Hail
+    if ![:Hail, :Snowstorm].include?(user.effectiveWeather)
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -1354,9 +1359,11 @@ end
 class Battle::Move::RemoveProtections < Battle::Move
   def pbEffectAgainstTarget(user, target)
     target.effects[PBEffects::BanefulBunker]          = false
+    target.effects[PBEffects::BurningBulwark]         = false
     target.effects[PBEffects::KingsShield]            = false
     target.effects[PBEffects::Obstruct]               = false
     target.effects[PBEffects::Protect]                = false
+    target.effects[PBEffects::SilkTrap]               = false
     target.effects[PBEffects::SpikyShield]            = false
     target.effects[PBEffects::BarkArmor]              = false
     target.effects[PBEffects::Refraction]             = false
@@ -1378,9 +1385,11 @@ class Battle::Move::RemoveProtectionsBypassSubstitute < Battle::Move
 
   def pbEffectAgainstTarget(user, target)
     target.effects[PBEffects::BanefulBunker]          = false
+    target.effects[PBEffects::BurningBulwark]         = false
     target.effects[PBEffects::KingsShield]            = false
     target.effects[PBEffects::Obstruct]               = false
     target.effects[PBEffects::Protect]                = false
+    target.effects[PBEffects::SilkTrap]               = false
     target.effects[PBEffects::SpikyShield]            = false
     target.effects[PBEffects::BarkArmor]              = false
     target.effects[PBEffects::Refraction]             = false
@@ -1419,9 +1428,11 @@ class Battle::Move::HoopaRemoveProtectionsBypassSubstituteLowerUserDef1 < Battle
 
   def pbEffectAgainstTarget(user, target)
     target.effects[PBEffects::BanefulBunker]          = false
+    target.effects[PBEffects::BurningBulwark]         = false
     target.effects[PBEffects::KingsShield]            = false
     target.effects[PBEffects::Obstruct]               = false
     target.effects[PBEffects::Protect]                = false
+    target.effects[PBEffects::SilkTrap]               = false
     target.effects[PBEffects::SpikyShield]            = false
     target.effects[PBEffects::BarkArmor]              = false
     target.effects[PBEffects::Refraction]             = false
@@ -1488,6 +1499,7 @@ class Battle::Move::RecoilThirdOfDamageDealtParalyzeTarget < Battle::Move::Recoi
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     target.pbParalyze(user) if target.pbCanParalyze?(user, false, self)
   end
@@ -1505,6 +1517,7 @@ class Battle::Move::RecoilThirdOfDamageDealtBurnTarget < Battle::Move::RecoilMov
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     target.pbBurn(user) if target.pbCanBurn?(user, false, self)
   end
@@ -1523,6 +1536,7 @@ class Battle::Move::RecoilTenPercentOfTotalHPBurnTarget < Battle::Move
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     target.pbBurn(user) if target.pbCanBurn?(user, false, self)
   end
@@ -1546,6 +1560,7 @@ end
 #===============================================================================
 class Battle::Move::RecoilThirdOfDamageDealtFreezeTarget < Battle::Move::RecoilThirdOfDamageDealt
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     target.pbFreeze if target.pbCanFreeze?(user, false, self)
   end
@@ -1614,6 +1629,7 @@ class Battle::Move::Recoil30PercentAndConfuseTarget < Battle::Move::RecoilMove
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     return if !target.pbCanConfuse?(user, false, self)
     target.pbConfuse
@@ -1632,6 +1648,7 @@ class Battle::Move::Recoil40PercentAndBurnTarget < Battle::Move::RecoilMove
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     target.pbBurn(user) if target.pbCanBurn?(user, false, self)
   end
@@ -1986,7 +2003,7 @@ end
 # (Chip Away, Darkest Lariat, Sacred Sword)
 #===============================================================================
 class Battle::Move::IgnoreTargetDefSpDefEvaStatStages < Battle::Move
-  def pbCalcAccuracyMultipliers(user, target, multipliers)
+  def pbCalcAccuracyModifiers(user, target, modifiers)
     super
     modifiers[:evasion_stage] = 0
   end
@@ -2004,6 +2021,177 @@ class Battle::Move::TypeIsUserFirstType < Battle::Move
   def pbBaseType(user)
     userTypes = user.pbTypes(true)
     return userTypes[0] || @type
+  end
+end
+
+#===============================================================================
+# This move's type is the same as the user's second type, only if the user is
+# Ogerpon. (Ivy Cudgel)
+#===============================================================================
+class Battle::Move::TypeDependsOnUserOgerponForm < Battle::Move
+  def pbBaseType(user)
+    if user.isSpecies?(:OGERPON)
+      case user.form
+      when 1
+        return :WATER if GameData::Type.exists?(:WATER)
+      when 2
+        return :FIRE if GameData::Type.exists?(:FIRE)
+      when 3
+        return :ROCK if GameData::Type.exists?(:ROCK)
+      end
+    end
+    return @type
+  end
+end
+
+#===============================================================================
+# This move's type is the same as the user's second type, only if the user is
+# Tauros. It also ends the opposing side's Light Screen, Reflect and
+# Aurora Break. (Raging Bull)
+#===============================================================================
+class Battle::Move::TypeDependsOnUserTaurosFormRemoveScreens < Battle::Move::RemoveScreens
+  def pbBaseType(user)
+    if user.isSpecies?(:TAUROS)
+      case user.form
+      when 1
+        return :FIGHTING if GameData::Type.exists?(:FIGHTING)
+      when 2
+        return :FIRE if GameData::Type.exists?(:FIRE)
+      when 3
+        return :WATER if GameData::Type.exists?(:WATER)
+      end
+    end
+    return @type
+  end
+end
+
+#===============================================================================
+# Power is multiplied by the number of times Pokémon has been hit. (Rage Fist)
+#===============================================================================
+class Battle::Move::PowerHigherWithTimesHit < Battle::Move
+  def pbBaseDamage(baseDmg, user, target)
+    return baseDmg * (1 + [@battle.hitsTakenCounts[user.idxOwnSide][user.pokemonIndex], 6].min)
+  end
+end
+
+#===============================================================================
+# Power is multiplied by the number of times a Pokémon on the user's side has
+# fainted. (Last Respects)
+#===============================================================================
+class Battle::Move::PowerHigherWithFaintedAllies < Battle::Move
+  def pbBaseDamage(baseDmg, user, target)
+    return baseDmg * (1 + [@battle.sideFaintCounts[user.idxOwnSide], 100].min)
+  end
+end
+
+#===============================================================================
+# Power is increased by 50% if Electric Terrain applies. (Psyblade)
+#===============================================================================
+class Battle::Move::IncreasePowerInElectricTerrain < Battle::Move
+  def pbBaseDamage(baseDmg, user, target)
+    baseDmg = (baseDmg * 1.5).floor if @battle.field.terrain == :Electric && target.affectedByTerrain?
+    return baseDmg
+  end
+end
+
+#===============================================================================
+# Damage is increased by 33% if the move is super-effective. (Electro Drift/Collision Course)
+#===============================================================================
+class Battle::Move::IncreasePowerIfSuperEffective < Battle::Move
+  def pbModifyDamage(damageMult, user, target)
+    damageMult = damageMult * 4 / 3 if Effectiveness.super_effective?(target.damageState.typeMod)
+    return damageMult
+  end
+end
+
+#===============================================================================
+# Power is doubled 30% of the time. (Fickle Beam)
+#===============================================================================
+class Battle::Move::DoublePower30PercentChance < Battle::Move
+  def pbOnStartUse(user, targets)
+    @double_power = @battle.pbRandom(100) < 30
+    if @double_power
+      @battle.pbDisplayBrief(_INTL("{1} is going all out for this attack!", user.pbThis))
+    end
+  end
+
+  def pbBaseDamage(baseDmg, user, target)
+    baseDmg *= 2 if @double_power
+    return baseDmg
+  end
+  
+  def pbShowAnimation(id, user, targets, hitNum = 0, showAnimation = true)
+    hitNum = 1 if @double_power
+    super
+  end
+end
+
+#===============================================================================
+# Power is doubled if the target is poisoned, and then poisons the target.
+# (Barb Barrage)
+#===============================================================================
+class Battle::Move::DoublePowerIfTargetPoisonedPoisonTarget < Battle::Move::PoisonTarget
+  def pbBaseDamage(baseDmg, user, target)
+    baseDmg *= 2 if target.poisoned?
+    return baseDmg
+  end
+end
+
+#===============================================================================
+# Power is doubled if the target has a status problem, and then burns the
+# target. (Infernal Parade)
+#===============================================================================
+class Battle::Move::DoublePowerIfTargetStatusProblemBurnTarget < Battle::Move::BurnTarget
+  def pbBaseDamage(baseDmg, user, target)
+    baseDmg *= 2 if target.pbHasAnyStatus?
+    return baseDmg
+  end
+end
+
+#===============================================================================
+# User is protected against damaging moves this round. If a Pokémon makes
+# contact with the user while this effect applies, that Pokémon is burned.
+# Contributes to Protect's counter. (Burning Bulwark)
+#===============================================================================
+class Battle::Move::ProtectUserFromDamagingMovesBurningBulwark < Battle::Move::ProtectMove
+  def initialize(battle, move)
+    super
+    @effect = PBEffects::BurningBulwark
+  end
+end
+
+#===============================================================================
+# User is protected against damaging moves this round. If a Pokémon makes
+# contact with the user while this effect applies, that Pokémon's Speed is
+# lowered by 1 stage. Contributes to Protect's counter. (Silk Trap)
+#===============================================================================
+class Battle::Move::ProtectUserFromDamagingMovesSilkTrap < Battle::Move::ProtectMove
+  def initialize(battle, move)
+    super
+    @effect = PBEffects::SilkTrap
+  end
+end
+
+#===============================================================================
+# User takes recoil damage equal to 1/2 of is maximum HP. (Chloroblast)
+#===============================================================================
+class Battle::Move::RecoilHalfOfTotalHP < Battle::Move::RecoilMove
+  def pbRecoilDamage(user, target)
+    return (user.totalhp / 2.0).round
+  end
+end
+
+#===============================================================================
+# This move ignores target's Defense, Special Defense and evasion stat changes.
+# It also ignores the target's Fairy-type immunity to Dragon-type. (Nihil Light)
+#===============================================================================
+class Battle::Move::IgnoreTargetStatStagesNormalEffectiveAgainstFairy < Battle::Move::IgnoreTargetDefSpDefEvaStatStages
+  def pbCalcTypeModSingle(moveType, defType, user, target)
+    if Effectiveness.ineffective_type?(moveType, defType) &&
+       moveType == :DRAGON && defType == :FAIRY
+      return Effectiveness::NORMAL_EFFECTIVE_ONE
+    end
+    return super
   end
 end
 
@@ -2263,21 +2451,25 @@ end
 #===============================================================================
 class Battle::Move::TypeAndPowerDependOnWeather < Battle::Move
   def pbBaseDamage(baseDmg, user, target)
-    baseDmg *= 2 if user.effectiveWeather != :None
+    baseDmg *= 2 if user.effectiveWeather != :None || user.hasActiveAbility?(:MEGASOL)
     return baseDmg
   end
 
   def pbBaseType(user)
     ret = :NORMAL
-    case user.effectiveWeather
-    when :Sun, :HarshSun, :Firestorm
-      ret = :FIRE if GameData::Type.exists?(:FIRE)
-    when :Rain, :HeavyRain, :Thunderstorm
-      ret = :WATER if GameData::Type.exists?(:WATER)
-    when :Sandstorm
-      ret = :ROCK if GameData::Type.exists?(:ROCK)
-    when :Hail
-      ret = :ICE if GameData::Type.exists?(:ICE)
+    if user.hasActiveAbility?(:MEGASOL)
+      ret = :FIRE
+    else
+      case user.effectiveWeather
+      when :Sun, :HarshSun, :Firestorm
+        ret = :FIRE if GameData::Type.exists?(:FIRE)
+      when :Rain, :HeavyRain, :Thunderstorm
+        ret = :WATER if GameData::Type.exists?(:WATER)
+      when :Sandstorm
+        ret = :ROCK if GameData::Type.exists?(:ROCK)
+      when :Hail, :Snowstorm
+        ret = :ICE if GameData::Type.exists?(:ICE)
+      end
     end
     return ret
   end
@@ -2477,4 +2669,11 @@ class Battle::Move::StartDoublePowerOfAllMoves < Battle::Move
     @battle.field.effects[PBEffects::PowerScream] = 5
     @battle.pbDisplay(_INTL("{1} let out a powerful scream that amplifies damage!", user.pbThis))
   end
+end
+
+#===============================================================================
+# Power is increased by 50% in sunny weather. (Hydro Steam)
+#===============================================================================
+class Battle::Move::IncreasePowerInSun < Battle::Move
+  # NOTE: No code needed here. Effect is coded in def pbCalcDamageMultipliers.
 end

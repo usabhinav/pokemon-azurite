@@ -204,18 +204,16 @@ class Battle::Battler
     if !user.fainted? && !user.effects[PBEffects::Transform] &&
        !@battle.pbAllFainted?(user.idxOpposingSide)
       # Greninja - Battle Bond
-      if user.isSpecies?(:GRENINJA) && user.ability == :BATTLEBOND &&
-         !@battle.battleBond[user.index & 1][user.pokemonIndex] &&
+      if user.isSpecies?(:GRENINJA) && user.form == 1 &&
+         !Settings::GRENINJA_BATTLE_BOND_RAISES_STATS &&
+         user.ability == :BATTLEBOND && !user.abilityUsedOnce? &&
+         targets.any? { |target| target.damageState.fainted } &&
          (!@battle.pbCheckGlobalAbility(:NEGATION) || @battle.pbCheckGlobalAbility(:CRYSTALENERGY))
-        numFainted = 0
-        targets.each { |b| numFainted += 1 if b.damageState.fainted }
-        if numFainted > 0 && user.form == 1
-          @battle.battleBond[user.index & 1][user.pokemonIndex] = true
-          @battle.pbDisplay(_INTL("{1} became fully charged due to its bond with its Trainer!", user.pbThis))
-          @battle.pbShowAbilitySplash(user, true)
-          @battle.pbHideAbilitySplash(user)
-          user.pbChangeForm(2, _INTL("{1} became Ash-Greninja!", user.pbThis))
-        end
+        user.markAbilityUsedOnce
+        @battle.pbDisplay(_INTL("{1} became fully charged due to its bond with its Trainer!", user.pbThis))
+        @battle.pbShowAbilitySplash(user, true)
+        @battle.pbHideAbilitySplash(user)
+        user.pbChangeForm(2, _INTL("{1} became Ash-Greninja!", user.pbThis))
       end
       # Cramorant = Gulp Missile
       if user.isSpecies?(:CRAMORANT) && user.ability == :GULPMISSILE && user.form == 0 &&
@@ -225,13 +223,10 @@ class Battle::Battler
       end
     end
     # Room Service
-    if move.function == "StartSlowerBattlersActFirst" && @battle.field.effects[PBEffects::TrickRoom] > 0 && @battle.pbCheckGlobalCosmoCube.nil?
+    if move.function == "StartSlowerBattlersActFirst"
       @battle.allBattlers.each do |b|
-        next if !b.hasActiveItem?(:ROOMSERVICE)
-        next if !b.pbCanLowerStatStage?(:SPEED)
-        @battle.pbCommonAnimation("UseItem", b)
-        b.pbLowerStatStage(:SPEED, 1, nil)
-        b.pbConsumeItem
+        next if !b.itemActive?
+        Battle::ItemEffects.triggerOnTrickRoomStarted(b.item, b, @battle)
       end
     end
     # Consume user's Gem
@@ -253,6 +248,7 @@ class Battle::Battler
     if !switched_battlers.include?(user.index)
       move.pbEndOfMoveUsageEffect(user, targets, numHits, switched_battlers)
     end
+    @battle.checkStatChangeResponses
     # User's ability/item that switches the user out (all negated by Sheer Force)
     if !(user.hasActiveAbility?([:SHEERFORCE, :MORALPACT]) && move.addlEffect > 0)
       pbEffectsAfterMove3(user, targets, move, numHits, switched_battlers)

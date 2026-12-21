@@ -9,7 +9,7 @@ class Battle::Battler
   def pbCanRaiseStatStage?(stat, user = nil, move = nil, showFailMsg = false, ignoreContrary = false)
     return false if fainted?
     # Contrary and Reversal Herb
-    if ((hasActiveAbility?(:CONTRARY) && !@battle.moldBreaker) || hasActiveItem?(:REVERSALHERB)) && !ignoreContrary
+    if ((hasActiveAbility?(:CONTRARY) && !beingMoldBroken?) || hasActiveItem?(:REVERSALHERB)) && !ignoreContrary
       return pbCanLowerStatStage?(stat, user, move, showFailMsg, true)
     end
     # Check the stat stage
@@ -24,7 +24,7 @@ class Battle::Battler
   end
 
   def pbRaiseStatStageBasic(stat, increment, ignoreContrary = false)
-    if !@battle.moldBreaker
+    if !beingMoldBroken?
       # Contrary
       if hasActiveAbility?(:CONTRARY) && !ignoreContrary
         return pbLowerStatStageBasic(stat, increment, true)
@@ -39,6 +39,8 @@ class Battle::Battler
       new = @stages[stat] + increment
       PBDebug.log("[Stat change] #{pbThis}'s #{stat_name}: #{@stages[stat]} -> #{new} (+#{increment})")
       @stages[stat] += increment
+      @stagesChangeRecord[0][stat] ||= 0
+      @stagesChangeRecord[0][stat] += increment
       @statsRaisedThisRound = true
     end
     return increment
@@ -46,7 +48,7 @@ class Battle::Battler
 
   def pbRaiseStatStage(stat, increment, user, showAnim = true, ignoreContrary = false)
     # Contrary
-    if hasActiveAbility?(:CONTRARY) && !ignoreContrary && !@battle.moldBreaker
+    if hasActiveAbility?(:CONTRARY) && !ignoreContrary && !beingMoldBroken?
       return pbLowerStatStage(stat, increment, user, showAnim, true)
     end
     # Reversal Herb
@@ -75,7 +77,7 @@ class Battle::Battler
 
   def pbRaiseStatStageByCause(stat, increment, user, cause, showAnim = true, ignoreContrary = false)
     # Contrary
-    if hasActiveAbility?(:CONTRARY) && !ignoreContrary && !@battle.moldBreaker
+    if hasActiveAbility?(:CONTRARY) && !ignoreContrary && !beingMoldBroken?
       return pbLowerStatStageByCause(stat, increment, user, cause, showAnim, true)
     end
     # Reversal Herb	
@@ -153,7 +155,7 @@ class Battle::Battler
   def pbCanLowerStatStage?(stat, user = nil, move = nil, showFailMsg = false,
                            ignoreContrary = false, ignoreMirrorArmor = false)
     return false if fainted?
-    if !@battle.moldBreaker
+    if !beingMoldBroken?
       # Contrary
       if hasActiveAbility?(:CONTRARY) && !ignoreContrary
         return pbCanRaiseStatStage?(stat, user, move, showFailMsg, true)
@@ -180,20 +182,23 @@ class Battle::Battler
         return false
       end
       if abilityActive?
-        return false if !@battle.moldBreaker && Battle::AbilityEffects.triggerStatLossImmunity(
+        return false if !beingMoldBroken? && Battle::AbilityEffects.triggerStatLossImmunity(
           self.ability, self, stat, @battle, showFailMsg
         )
         return false if Battle::AbilityEffects.triggerStatLossImmunityNonIgnorable(
           self.ability, self, stat, @battle, showFailMsg
         )
       end
-      if !@battle.moldBreaker
-        allAllies.each do |b|
-          next if !b.abilityActive?
-          return false if Battle::AbilityEffects.triggerStatLossImmunityFromAlly(
-            b.ability, b, self, stat, @battle, showFailMsg
-          )
-        end
+      allAllies.each do |b|
+        next if !b.abilityActive? || b.beingMoldBroken?
+        return false if Battle::AbilityEffects.triggerStatLossImmunityFromAlly(
+          b.ability, b, self, stat, @battle, showFailMsg
+        )
+      end
+      if user && user.index != @index   # Only protects against moves/abilities of non-self
+        return false if itemActive? && Battle::ItemEffects.triggerStatLossImmunity(
+          self.item, self, stat, @battle, showFailMsg
+        )
       end
     end
     if pbOwnSide.effects[PBEffects::VolumeMixer] > 0 && pbHasType?(:SOUND) &&
@@ -213,7 +218,7 @@ class Battle::Battler
   end
 
   def pbLowerStatStageBasic(stat, increment, ignoreContrary = false)
-    if !@battle.moldBreaker
+    if !beingMoldBroken?
       # Contrary
       if hasActiveAbility?(:CONTRARY) && !ignoreContrary
         return pbRaiseStatStageBasic(stat, increment, true)
@@ -228,6 +233,8 @@ class Battle::Battler
       new = @stages[stat] - increment
       PBDebug.log("[Stat change] #{pbThis}'s #{stat_name}: #{@stages[stat]} -> #{new} (-#{increment})")
       @stages[stat] -= increment
+      @stagesChangeRecord[1][stat] ||= 0
+      @stagesChangeRecord[1][stat] += increment
       @statsLoweredThisRound = true
       @statsDropped = true
     end
@@ -236,7 +243,7 @@ class Battle::Battler
 
   def pbLowerStatStage(stat, increment, user, showAnim = true, ignoreContrary = false,
                        mirrorArmorSplash = 0, ignoreMirrorArmor = false)
-    if !@battle.moldBreaker
+    if !beingMoldBroken?
       # Contrary
       if hasActiveAbility?(:CONTRARY) && !ignoreContrary
         return pbRaiseStatStage(stat, increment, user, showAnim, true)
@@ -284,7 +291,7 @@ class Battle::Battler
 
   def pbLowerStatStageByCause(stat, increment, user, cause, showAnim = true,
                               ignoreContrary = false, ignoreMirrorArmor = false)
-    if !@battle.moldBreaker
+    if !beingMoldBroken?
       # Contrary
       if hasActiveAbility?(:CONTRARY) && !ignoreContrary
         return pbRaiseStatStageByCause(stat, increment, user, cause, showAnim, true)
@@ -375,7 +382,14 @@ class Battle::Battler
       return false
     end
     if Battle::Scene::USE_ABILITY_SPLASH
-      return pbLowerStatStageByAbility(:ATTACK, 1, user, false)
+      if hasActiveAbility?(:GUARDDOG)
+        @battle.pbShowAbilitySplash(self)
+        ret = pbRaiseStatStageByAbility(:ATTACK, 1, user, false)
+        @battle.pbHideAbilitySplash(self)
+        return ret
+      else
+        return pbLowerStatStageByAbility(:ATTACK, 1, user, false)
+      end
     end
     # NOTE: These checks exist to ensure appropriate messages are shown if
     #       Intimidate is blocked somehow (i.e. the messages should mention the
@@ -407,8 +421,63 @@ class Battle::Battler
         end
       end
     end
+    if hasActiveAbility?(:GUARDDOG)
+      return false if !pbCanRaiseStatStage?(:ATTACK, user)
+      return pbRaiseStatStageByCause(:ATTACK, 1, user, user.abilityName)
+    end
     return false if !pbCanLowerStatStage?(:ATTACK, user)
     return pbLowerStatStageByCause(:ATTACK, 1, user, user.abilityName)
+  end
+
+  def pbLowerEvasionStatStageSupersweetSyrup(user)
+    return false if fainted?
+    # NOTE: Substitute intentionally blocks Supersweet Syrup even if self has
+    #       Contrary.
+    if @effects[PBEffects::Substitute] > 0
+      if Battle::Scene::USE_ABILITY_SPLASH
+        @battle.pbDisplay(_INTL("{1} is protected by its substitute!", pbThis))
+      else
+        @battle.pbDisplay(_INTL("{1} substitute protected it from {2} {3}!",
+                                pbOfThis, user.pbOfThis(true), user.abilityName))
+      end
+      return false
+    end
+    if Battle::Scene::USE_ABILITY_SPLASH
+      return pbLowerStatStageByAbility(:EVASION, 1, user, false)
+    end
+    # NOTE: These checks exist to ensure appropriate messages are shown if
+    #       Supersweet Syrup is blocked somehow (i.e. the messages should
+    #       mention the Supersweet Syrup ability by name).
+    if !hasActiveAbility?(:CONTRARY)
+      if pbOwnSide.effects[PBEffects::Mist] > 0
+        @battle.pbDisplay(_INTL("{1} is protected from {2} {3} by Mist!",
+                                pbThis, user.pbOfThis(true), user.abilityName))
+        return false
+      end
+      if abilityActive? &&
+         (Battle::AbilityEffects.triggerStatLossImmunity(self.ability, self, :EVASION, @battle, false) ||
+          Battle::AbilityEffects.triggerStatLossImmunityNonIgnorable(self.ability, self, :EVASION, @battle, false))
+        @battle.pbDisplay(_INTL("{1} {2} prevented {3} {4} from working!",
+                                pbOfThis, abilityName, user.pbOfThis(true), user.abilityName))
+        return false
+      end
+      allAllies.each do |b|
+        next if !b.abilityActive?
+        if Battle::AbilityEffects.triggerStatLossImmunityFromAlly(b.ability, b, self, :EVASION, @battle, false)
+          @battle.pbDisplay(_INTL("{1} is protected from {2} {3} by {4} {5}!",
+                                  pbThis, user.pbOfThis(true), user.abilityName, b.pbOfThis(true), b.abilityName))
+          return false
+        end
+      end
+      if itemActive? &&
+         Battle::ItemEffects.triggerStatLossImmunity(self.item, self, :EVASION, @battle, false)
+        @battle.pbDisplay(_INTL("{1} {2} prevented {3} {4} from working!",
+                                pbOfThis, itemName, user.pbOfThis(true), user.abilityName))
+        return false
+      end
+    end
+    return false if !pbCanLowerStatStage?(:EVASION, user)
+    return pbLowerStatStageByCause(:EVASION, 1, user, user.abilityName)
   end
 
   # Copied from pbLowerAttackStatStageIntimidate
@@ -472,6 +541,25 @@ class Battle::Battler
     return pbLowerStatStageByCause(:SPECIAL_ATTACK, 1, user, user.abilityName)
   end
 
+  #-----------------------------------------------------------------------------
+  # Critical hit rate.
+  #-----------------------------------------------------------------------------
+
+  def criticalHitRate
+    return @effects[PBEffects::FocusEnergy] || 0
+  end
+
+  def setCriticalHitRate(value)
+    return if @effects[PBEffects::FocusEnergy] && @effects[PBEffects::FocusEnergy] == value
+    old_value = @effects[PBEffects::FocusEnergy] || 0
+    @effects[PBEffects::FocusEnergy] = value
+    if @effects[PBEffects::FocusEnergy] > old_value
+      @stagesChangeRecord[0][:CRITICAL_HIT] = value
+    else
+      @stagesChangeRecord[1][:CRITICAL_HIT] = value
+    end
+  end
+
   #=============================================================================
   # Reset stat stages
   #=============================================================================
@@ -500,6 +588,11 @@ class Battle::Battler
       end
       @stages[s.id] = 0
     end
+  end
+
+  def clearStagesChangeRecord
+    @stagesChangeRecord[0].clear
+    @stagesChangeRecord[1].clear
   end
 
   #=============================================================================

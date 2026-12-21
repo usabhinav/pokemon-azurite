@@ -27,7 +27,8 @@ class Battle::Move::SwitchOutUserStatusMove < Battle::Move
         @battle.pbDisplay(_INTL("But it failed!"))
         return true
       end
-    elsif !@battle.pbCanChooseNonActive?(user.index)
+    elsif !@battle.pbCanChooseNonActive?(user.index) ||
+          user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -54,6 +55,45 @@ class Battle::Move::SwitchOutUserStatusMove < Battle::Move
       @battle.pbDisplay(_INTL("{1} fled from battle!", user.pbThis))
       @battle.decision = 3   # Escaped
     end
+  end
+end
+
+#===============================================================================
+# Starts snowstorm weather. User switches out. (Chilly Reception)
+#===============================================================================
+class Battle::Move::StartSnowstormWeatherSwitchOutUser < Battle::Move
+  def pbDisplayChargeMessage(user)
+    @battle.pbDisplay(_INTL("{1} is preparing to tell a chillingly bad joke!", user.pbThis))
+  end
+
+  def pbMoveFailed?(user, targets)
+    if user.wild? || !@battle.pbCanChooseNonActive?(user.index)
+      if !@battle.pbCanStartWeather?(:Snowstorm)
+        @battle.pbDisplay(_INTL("But it failed!"))
+        return true
+      end
+    end
+    return false
+  end
+
+  def pbEffectGeneral(user)
+    @battle.pbStartWeather(user, :Snowstorm, true, false)
+  end
+
+  def pbEndOfMoveUsageEffect(user, targets, numHits, switchedBattlers)
+    return if user.wild? || !@battle.pbCanChooseNonActive?(user.index)
+    return if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+    @battle.pbDisplay(_INTL("{1} went back to {2}!", user.pbThis,
+                            @battle.pbGetOwnerName(user.index)))
+    @battle.pbPursuit(user.index)
+    return if user.fainted?
+    newPkmn = @battle.pbGetReplacementPokemonIndex(user.index)   # Owner chooses
+    return if newPkmn < 0
+    @battle.pbRecallAndReplace(user.index, newPkmn)
+    @battle.pbClearChoice(user.index)   # Replacement Pokémon does nothing this round
+    @battle.moldBreaker = false
+    @battle.pbOnBattlerEnteringBattle(user.index)
+    switchedBattlers.push(user.index)
   end
 end
 
@@ -119,6 +159,7 @@ class Battle::Move::SwitchOutUserDamagingMove < Battle::Move
     end
     return if targetSwitched
     return if !@battle.pbCanChooseNonActive?(user.index)
+    return if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
     @battle.pbDisplay(_INTL("{1} went back to {2}!", user.pbThis,
                             @battle.pbGetOwnerName(user.index)))
     @battle.pbPursuit(user.index)
@@ -149,10 +190,10 @@ class Battle::Move::LowerTargetAtkSpAtk1SwitchOutUser < Battle::Move::TargetMult
       next if switchedBattlers.include?(b.index)
       # Get any Legendary ally with Portal Rebound active
       portal_rebound_legendary_ally = nil
-      b.eachAlly do |t|
+      b.eachAlly(true) do |t|
         next if !t.effects[PBEffects::PortalReboundActive]
         species_data = t.pokemon.species_data
-        next if !species_data.has_flag?("Legendary") && !species_data.has_flag?("Mythical")
+        next if !species_data.has_flag?("Legendary") && !species_data.has_flag?("Mythical") && !species_data.has_flag?("UltraBeast")
         portal_rebound_legendary_ally = t
         break
       end
@@ -162,6 +203,7 @@ class Battle::Move::LowerTargetAtkSpAtk1SwitchOutUser < Battle::Move::TargetMult
     end
     return if switcher.fainted? || numHits == 0
     return if !@battle.pbCanChooseNonActive?(switcher.index)
+    return if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
     @battle.pbDisplay(_INTL("{1} went back to {2}!", switcher.pbThis,
                             @battle.pbGetOwnerName(switcher.index)))
     @battle.pbPursuit(switcher.index)
@@ -182,7 +224,8 @@ end
 #===============================================================================
 class Battle::Move::SwitchOutUserPassOnEffects < Battle::Move
   def pbMoveFailed?(user, targets)
-    if !@battle.pbCanChooseNonActive?(user.index)
+    if !@battle.pbCanChooseNonActive?(user.index) ||
+       user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -215,22 +258,7 @@ class Battle::Move::SwitchOutTargetStatusMove < Battle::Move
   def canMagicCoat?;            return true; end
 
   def pbFailsAgainstTarget?(user, target, show_message)
-    if target.hasActiveAbility?(:SUCTIONCUPS) && !@battle.moldBreaker
-      if show_message
-        @battle.pbShowAbilitySplash(target)
-        if Battle::Scene::USE_ABILITY_SPLASH
-          @battle.pbDisplay(_INTL("{1} anchors itself!", target.pbThis))
-        else
-          @battle.pbDisplay(_INTL("{1} anchors itself with {2}!", target.pbThis, target.abilityName))
-        end
-        @battle.pbHideAbilitySplash(target)
-      end
-      return true
-    end
-    if target.effects[PBEffects::Ingrain]
-      @battle.pbDisplay(_INTL("{1} anchored itself with its roots!", target.pbThis)) if show_message
-      return true
-    end
+    return true if !target.canBeForcedOutOfBattle?(show_message)
     if !@battle.canRun
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
       return true
@@ -263,8 +291,8 @@ class Battle::Move::SwitchOutTargetStatusMove < Battle::Move
     return if user.fainted? || numHits == 0
     targets.each do |b|
       next if b.fainted? || b.damageState.unaffected
-      next if b.effects[PBEffects::Ingrain]
-      next if b.hasActiveAbility?(:SUCTIONCUPS) && !@battle.moldBreaker
+      next if b.wild?
+      next if !b.canBeForcedOutOfBattle?(false)
       newPkmn = @battle.pbGetReplacementPokemonIndex(b.index, true)   # Random
       next if newPkmn < 0
       @battle.pbRecallAndReplace(b.index, newPkmn, true)
@@ -307,8 +335,7 @@ class Battle::Move::SwitchOutTargetDamagingMove < Battle::Move
     return if user.fainted? || numHits == 0
     targets.each do |b|
       next if b.fainted? || b.damageState.unaffected || b.damageState.substitute
-      next if b.effects[PBEffects::Ingrain]
-      next if b.hasActiveAbility?(:SUCTIONCUPS) && !@battle.moldBreaker
+      next if !b.canBeForcedOutOfBattle?(false)
       newPkmn = @battle.pbGetReplacementPokemonIndex(b.index, true)   # Random
       next if newPkmn < 0
       @battle.pbRecallAndReplace(b.index, newPkmn, true)
@@ -334,7 +361,8 @@ class Battle::Move::SwitchOutUserAndTargetStatusMove < Battle::Move::SwitchOutTa
         @battle.pbDisplay(_INTL("But it failed!"))
         return true
       end
-    elsif !@battle.pbCanChooseNonActive?(user.index)
+    elsif !@battle.pbCanChooseNonActive?(user.index) ||
+          user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -389,15 +417,15 @@ class Battle::Move::BindTarget < Battle::Move
     when :BIND
       msg = _INTL("{1} was squeezed by {2}!", target.pbThis, user.pbThis(true))
     when :CLAMP
-      msg = _INTL("{1} clamped {2}!", user.pbThis, target.pbThis(true))
+      msg = _INTL("{1} clamped down on {2}!", user.pbThis, target.pbThis(true))
     when :FIRESPIN
-      msg = _INTL("{1} was trapped in the fiery vortex!", target.pbThis)
+      msg = _INTL("{1} became trapped in the fiery vortex!", target.pbThis)
     when :INFESTATION
       msg = _INTL("{1} has been afflicted with an infestation by {2}!", target.pbThis, user.pbThis(true))
     when :MAGMASTORM
-      msg = _INTL("{1} became trapped by Magma Storm!", target.pbThis)
+      msg = _INTL("{1} became trapped by swirling magma!", target.pbThis)
     when :SANDTOMB
-      msg = _INTL("{1} became trapped by Sand Tomb!", target.pbThis)
+      msg = _INTL("{1} became trapped by the quicksand!", target.pbThis)
     when :WHIRLPOOL
       msg = _INTL("{1} became trapped in the vortex!", target.pbThis)
     when :WRAP
@@ -434,6 +462,7 @@ end
 class Battle::Move::BindBurnTarget < Battle::Move::BindTarget
   def pbAdditionalEffect(user, target)
     return if target.damageState.substitute
+    return if !target.affectedByAdditionalEffects?
     target.pbBurn(user) if target.pbCanBurn?(user, false, self)
   end
 end
@@ -522,7 +551,7 @@ class Battle::Move::TrapFlinchTargetForNextTurn < Battle::Move
     end
     target.effects[PBEffects::HugCounter] = 2
     @battle.pbDisplay(_INTL("{1} has been embraced!", target.pbThis))
-    target.pbFlinch(user)
+    target.pbFlinch(user) if target.affectedByAdditionalEffects?
   end
 end
 
@@ -566,7 +595,7 @@ end
 #===============================================================================
 class Battle::Move::TrapAllBattlersInBattleAndRaiseAllBattlersAtkSpAtk1ExceptForFightingTypesThen2 < Battle::Move
   def pbMoveFailed?(user, targets)
-    if @battle.allBattlers.any? { |b| b.effects[PBEffects::CageMatch] }
+    if @battle.allBattlers(true).any? { |b| b.effects[PBEffects::CageMatch] }
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -574,7 +603,7 @@ class Battle::Move::TrapAllBattlersInBattleAndRaiseAllBattlersAtkSpAtk1ExceptFor
   end
 
   def pbEffectGeneral(user)
-    @battle.allBattlers.each do |b|
+    @battle.allBattlers(true).each do |b|
       increment = b.pbHasType?(:FIGHTING) ? 2 : 1
       showAnim = true
       [:ATTACK, :DEFENSE].each do |stat|
@@ -881,8 +910,9 @@ end
 # Target's last move used loses 3 PP. Damaging move. (Eerie Spell)
 #===============================================================================
 class Battle::Move::LowerPPOfTargetLastMoveBy3 < Battle::Move
-  def pbEffectAgainstTarget(user, target)
-    return if target.fainted?
+  def pbAdditionalEffect(user, target)
+    return if target.fainted? || target.damageState.substitute
+    return if !target.affectedByAdditionalEffects?
     last_move = target.pbGetMoveWithID(target.lastRegularMoveUsed)
     return if !last_move || last_move.pp == 0 || last_move.total_pp <= 0
     reduction = [3, last_move.pp].min
@@ -1071,7 +1101,7 @@ class Battle::Move::DisableTargetUsingDifferentMove < Battle::Move
   def pbEffectAgainstTarget(user, target)
     target.effects[PBEffects::Encore]     = 4
     target.effects[PBEffects::EncoreMove] = target.lastRegularMoveUsed
-    @battle.pbDisplay(_INTL("{1} received an encore!", target.pbThis))
+    @battle.pbDisplay(_INTL("{1} must do an encore!", target.pbThis))
     target.pbItemStatusCureCheck
   end
 end
@@ -1090,7 +1120,7 @@ class Battle::Move::DisableTargetStatusMoves < Battle::Move
     end
     return true if pbMoveFailedAromaVeil?(user, target, show_message)
     if Settings::MECHANICS_GENERATION >= 6 && target.hasActiveAbility?(:OBLIVIOUS) &&
-       !@battle.moldBreaker
+       !target.beingMoldBroken?
       if show_message
         @battle.pbShowAbilitySplash(target)
         if Battle::Scene::USE_ABILITY_SPLASH
@@ -1141,6 +1171,7 @@ end
 class Battle::Move::DisableTargetSoundMoves < Battle::Move
   def pbAdditionalEffect(user, target)
     return if target.fainted? || target.damageState.substitute
+    return if !target.affectedByAdditionalEffects?
     if target.effects[PBEffects::ThroatChop] == 0
       @battle.pbDisplay(_INTL("The effects of {1} prevent {2} from using certain moves!",
                               @name, target.pbThis(true)))
@@ -1166,5 +1197,75 @@ class Battle::Move::DisableTargetMovesKnownByUser < Battle::Move
   def pbEffectGeneral(user)
     user.effects[PBEffects::Imprison] = true
     @battle.pbDisplay(_INTL("{1} sealed any moves its target shares with it!", user.pbThis))
+  end
+end
+
+#===============================================================================
+# User turns 1/2 of max HP into a substitute (it has 1/4 of max HP). User
+# switches out. (Shed Tail)
+#===============================================================================
+class Battle::Move::UserMakeSubstituteSwitchOutUser < Battle::Move
+  def pbMoveFailed?(user, targets)
+    if user.effects[PBEffects::Substitute] > 0
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    @subLife = [(user.totalhp / 2.0).ceil, 1].max
+    if user.hp <= @subLife
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    if user.wild? || !@battle.pbCanChooseNonActive?(user.index)
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
+    end
+    return false
+  end
+  
+  def pbOnStartUse(user, targets)
+    user.pbReduceHP(@subLife, false, false)
+    user.pbItemHPHealCheck
+  end
+
+  def pbEffectGeneral(user)
+    user.effects[PBEffects::Trapping]     = 0
+    user.effects[PBEffects::TrappingMove] = nil
+    user.effects[PBEffects::Substitute]   = @subLife / 2
+    @battle.pbDisplay(_INTL("{1} put in a substitute!", user.pbThis))
+  end
+
+  def pbEndOfMoveUsageEffect(user, targets, numHits, switchedBattlers)
+    return if user.wild? || !@battle.pbCanChooseNonActive?(user.index)
+    @battle.pbDisplay(_INTL("{1} went back to {2}!", user.pbThis,
+                            @battle.pbGetOwnerName(user.index)))
+    @battle.pbPursuit(user.index)
+    return if user.fainted?
+    newPkmn = @battle.pbGetReplacementPokemonIndex(user.index)   # Owner chooses
+    return if newPkmn < 0
+    user.effects[PBEffects::ShedTail] = true   # Ensures substitute isn't lost
+    @battle.pbRecallAndReplace(user.index, newPkmn)
+    user.effects[PBEffects::ShedTail] = false
+    @battle.pbClearChoice(user.index)   # Replacement Pokémon does nothing this round
+    @battle.moldBreaker = false
+    @battle.pbOnBattlerEnteringBattle(user.index)
+    switchedBattlers.push(user.index)
+  end
+end
+
+#===============================================================================
+# For 2 rounds, disables the target's healing moves. (Psychic Noise)
+#===============================================================================
+class Battle::Move::StartTargetCannotHeal < Battle::Move
+  def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
+    return if pbMoveFailedAromaVeil?(user, target, false)
+    return if target.effects[PBEffects::HealBlock] > 0
+    target.effects[PBEffects::HealBlock] = 2
+    @battle.pbDisplay(_INTL("{1} was prevented from healing!", target.pbThis))
+    target.pbItemStatusCureCheck
   end
 end

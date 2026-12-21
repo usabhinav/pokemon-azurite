@@ -37,3 +37,6 @@ Sludge Punch
 Flare Fist
 Cotton Punch
 Track Punch
+Rage Fist
+Headlong Rush
+Jet Punch

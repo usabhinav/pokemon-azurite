@@ -3863,6 +3863,7 @@ PokedexForm = 2
 Types = SOUND,CRYSTAL
 BaseStats = 100,92,50,102,163,163
 MegaStone = CRYSTALFRAGMENT
+UnmegaForm = 1
 #-------------------------------
 [FLORGES,5]
 FormName = Crystal Florges

@@ -330,7 +330,7 @@ class Battle::Battler
       end
     end
     # Cherrim - Flower Gift
-    if isSpecies?(:CHERRIM)
+    if isSpecies?(:CHERRIM) && @form < 2 # Not mega evolved
       if hasActiveAbility?(:FLOWERGIFT)
         newForm = 0
         newForm = 1 if [:Sun, :HarshSun].include?(effectiveWeather)
@@ -361,7 +361,7 @@ class Battle::Battler
     # Form changes upon entering battle and when the weather changes
     pbCheckFormOnWeatherChange if !endOfRound
     # Darmanitan - Zen Mode
-    if isSpecies?(:DARMANITAN) && self.ability == :ZENMODE
+    if isSpecies?(:DARMANITAN) && self.ability == :ZENMODE && @form < 4 # Not mega evolved
       if @hp <= @totalhp / 2
         if @form.even?
           @battle.pbShowAbilitySplash(self, true)

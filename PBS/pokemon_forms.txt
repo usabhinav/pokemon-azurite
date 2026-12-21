@@ -3481,6 +3481,15 @@ Abilities = FORESTFIRE
 HiddenAbilities = FORESTFIRE
 MegaStone = CHERRITE
 #-------------------------------
+[CHERRIM,3]
+PokedexForm = 2
+Types = GRASS,FIRE
+BaseStats = 70,60,70,103,144,103
+Abilities = FORESTFIRE
+HiddenAbilities = FORESTFIRE
+MegaStone = CHERRITE
+UnmegaForm = 1
+#-------------------------------
 [LOPUNNY,3]
 FormName = Mega Kurian Lopunny
 Types = GHOST,FIGHTING
@@ -3539,7 +3548,7 @@ FormName = Mega Unfezant
 BaseStats = 80,145,100,113,75,75
 MegaStone = UNFEZANITE
 #-------------------------------
-[DARMANITAN,5]
+[DARMANITAN,4]
 FormName = Mega Darmanitan
 MegaStone = DARMANITE
 #-------------------------------
@@ -3824,7 +3833,7 @@ Types = ROCK,CRYSTAL
 BaseStats = 85,155,160,45,60,110
 Abilities = DEBRISARMOR
 HiddenAbilities = DEBRISARMOR
-Pokedex = The energies contained within Crystal Gigalith's crystals allow it to seperate and re-attatch parts of it's body at will. This strange energy affects nearby matter as well, causing chunks of debris to become attracted it's body. It can build up so much debris it turns into a living wrecking ball. Crystal Gigalith is attracted to areas with high electromagnetic activity.
+Pokedex = The energy contained within Crystal Gigalith's crystals allows it to separate and re-attach parts of its body at will. This strange energy affects nearby matter as well, causing chunks of debris to become attracted its body. It can build up so much debris that it turns into a living wrecking ball. Crystal Gigalith is attracted to areas with high electromagnetic activity.
 MegaStone = CRYSTALFRAGMENT
 #-------------------------------
 [REUNICLUS,1]
@@ -3849,6 +3858,12 @@ Types = SOUND,CRYSTAL
 BaseStats = 100,92,50,102,163,163
 MegaStone = CRYSTALFRAGMENT
 #-------------------------------
+[MELOETTA,3]
+PokedexForm = 2
+Types = SOUND,CRYSTAL
+BaseStats = 100,92,50,102,163,163
+MegaStone = CRYSTALFRAGMENT
+#-------------------------------
 [FLORGES,5]
 FormName = Crystal Florges
 Types = FAIRY,CRYSTAL
@@ -3856,6 +3871,42 @@ BaseStats = 78,65,85,85,135,204
 Abilities = FLOWERVEIL
 HiddenAbilities = FLOWERVEIL
 MegaStone = CRYSTALFRAGMENT
+#-------------------------------
+[FLORGES,6]
+PokedexForm = 5
+Types = FAIRY,CRYSTAL
+BaseStats = 78,65,85,85,135,204
+Abilities = FLOWERVEIL
+HiddenAbilities = FLOWERVEIL
+MegaStone = CRYSTALFRAGMENT
+UnmegaForm = 1
+#-------------------------------
+[FLORGES,7]
+PokedexForm = 5
+Types = FAIRY,CRYSTAL
+BaseStats = 78,65,85,85,135,204
+Abilities = FLOWERVEIL
+HiddenAbilities = FLOWERVEIL
+MegaStone = CRYSTALFRAGMENT
+UnmegaForm = 2
+#-------------------------------
+[FLORGES,8]
+PokedexForm = 5
+Types = FAIRY,CRYSTAL
+BaseStats = 78,65,85,85,135,204
+Abilities = FLOWERVEIL
+HiddenAbilities = FLOWERVEIL
+MegaStone = CRYSTALFRAGMENT
+UnmegaForm = 3
+#-------------------------------
+[FLORGES,9]
+PokedexForm = 5
+Types = FAIRY,CRYSTAL
+BaseStats = 78,65,85,85,135,204
+Abilities = FLOWERVEIL
+HiddenAbilities = FLOWERVEIL
+MegaStone = CRYSTALFRAGMENT
+UnmegaForm = 4
 #-------------------------------
 [DARKRAI,1]
 FormName = Crystal Darkrai

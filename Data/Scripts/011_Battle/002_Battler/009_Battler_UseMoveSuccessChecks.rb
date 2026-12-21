@@ -76,7 +76,7 @@ class Battle::Battler
       return false
     end
     # Imprison
-    if @battle.allOtherSideBattlers(@index).any? { |b| b.effects[PBEffects::Imprison] && b.pbHasMove?(move.id) }
+    if @battle.allOtherSideBattlers(@index, true).any? { |b| b.effects[PBEffects::Imprison] && b.pbHasMove?(move.id) }
       if showMessages
         msg = _INTL("{1} can't use its sealed {2}!", pbThis, move.name)
         (commandPhase) ? @battle.pbDisplayPaused(msg) : @battle.pbDisplay(msg)
@@ -328,7 +328,7 @@ class Battle::Battler
       @battle.successStates[user.index].protected = true
       return false
     end
-    if !(user.hasActiveAbility?(:UNSEENFIST) && move.contactMove?)
+    if !(move.pbContactMove?(user) && user.canMakeContactThroughProtection?)
       # Wide Guard
       if target.pbOwnSide.effects[PBEffects::WideGuard] && user.index != target.index &&
          move.pbTarget(user).num_targets > 1 &&
@@ -377,6 +377,20 @@ class Battle::Battler
           end
           return false
         end
+        # Silk Trap
+        if target.effects[PBEffects::SilkTrap] && move.damagingMove?
+          if show_message
+            @battle.pbCommonAnimation("SilkTrap", target)
+            @battle.pbDisplay(_INTL("{1} protected itself!", target.pbThis))
+          end
+          target.damageState.protected = true
+          @battle.successStates[user.index].protected = true
+          if move.pbContactMove?(user) && user.affectedByContactEffect? &&
+             user.pbCanLowerStatStage?(:SPEED, target)
+            user.pbLowerStatStage(:SPEED, 1, target)
+          end
+          return false
+        end
         # Spiky Shield
         if target.effects[PBEffects::SpikyShield]
           if show_message
@@ -390,6 +404,20 @@ class Battle::Battler
             user.pbReduceHP(user.totalhp / 8, false)
             @battle.pbDisplay(_INTL("{1} was hurt!", user.pbThis))
             user.pbItemHPHealCheck
+          end
+          return false
+        end
+        # Burning Bulwark
+        if target.effects[PBEffects::BurningBulwark]
+          if show_message
+            @battle.pbCommonAnimation("BurningBulwark", target)
+            @battle.pbDisplay(_INTL("{1} protected itself!", target.pbThis))
+          end
+          target.damageState.protected = true
+          @battle.successStates[user.index].protected = true
+          if move.pbContactMove?(user) && user.affectedByContactEffect? &&
+             user.pbCanBurn?(target, false)
+            user.pbBurn(target)
           end
           return false
         end
@@ -457,6 +485,8 @@ class Battle::Battler
       @battle.pbDisplay(_INTL("{1}'s type changed to {2}!", target.pbThis, GameData::Type.get(move.calcType).name))
       return false
     end
+    # Stop checking for general failure conditions in the first turn of Sky Drop
+    return true if user.inTwoTurnAttack?("TwoTurnAttackInvulnerableInSkyTargetCannotAct")
     # Magic Coat/Magic Bounce
     if move.statusMove? && move.canMagicCoat? && !target.semiInvulnerable? && target.opposes?(user)
       if target.effects[PBEffects::MagicCoat]
@@ -464,7 +494,7 @@ class Battle::Battler
         target.effects[PBEffects::MagicCoat] = false
         return false
       end
-      if target.hasActiveAbility?(:MAGICBOUNCE) && !@battle.moldBreaker &&
+      if target.hasActiveAbility?(:MAGICBOUNCE) && !target.beingMoldBroken? &&
          !target.effects[PBEffects::MagicBounce]
         target.damageState.magicBounce = true
         target.effects[PBEffects::MagicBounce] = true
@@ -475,10 +505,10 @@ class Battle::Battler
     if !target.semiInvulnerable? && target.opposes?(user)
       # Get any Legendary ally with Portal Rebound active
       portal_rebound_legendary_ally = nil
-      target.eachAlly do |t|
+      target.eachAlly(true) do |t|
         next if !t.effects[PBEffects::PortalReboundActive]
         species_data = t.pokemon.species_data
-        next if !species_data.has_flag?("Legendary") && !species_data.has_flag?("Mythical")
+        next if !species_data.has_flag?("Legendary") && !species_data.has_flag?("Mythical") && !species_data.has_flag?("UltraBeast")
         portal_rebound_legendary_ally = t
         break
       end
@@ -502,11 +532,11 @@ class Battle::Battler
       return false
     end
     # Ungrounded
-    if user.hasActiveAbility?(:UNGROUNDED) && move.pbContactMove?(user) && !@battle.moldBreaker
+    if user.hasActiveAbility?(:UNGROUNDED) && move.pbContactMove?(user) && !user.beingMoldBroken?
       return true
     end
     # Immaterial (To prevent user from making contact moves)
-    if move.pbContactMove?(user) && user.hasActiveAbility?(:IMMATERIAL) && !@battle.moldBreaker
+    if move.pbContactMove?(user) && user.hasActiveAbility?(:IMMATERIAL) && !user.beingMoldBroken?
       @battle.pbShowAbilitySplash(user)
       @battle.pbDisplay(_INTL("But it failed!"))
       @battle.pbHideAbilitySplash(user)
@@ -527,7 +557,7 @@ class Battle::Battler
       @battle.pbDisplay(_INTL("It doesn't affect {1}...", target.pbThis(true))) if show_message
       return false
     end
-    # Dark-type immunity to moves made faster by Prankster
+    # Dark-type immunity to status moves made faster by Prankster
     if Settings::MECHANICS_GENERATION >= 7 && user.effects[PBEffects::Prankster] &&
        target.pbHasType?(:DARK) && target.opposes?(user)
       PBDebug.log("[Target immune] #{target.pbThis} is Dark-type and immune to Prankster-boosted moves")
@@ -537,7 +567,7 @@ class Battle::Battler
     # Airborne-based immunity to Ground moves
     if move.damagingMove? && move.calcType == :GROUND &&
        target.airborne? && !move.hitsFlyingTargets?
-      if target.hasActiveAbility?(:LEVITATE) && !@battle.moldBreaker
+      if target.hasAirborneAbility? && !target.beingMoldBroken?
         if show_message
           @battle.pbShowAbilitySplash(target)
           if Battle::Scene::USE_ABILITY_SPLASH
@@ -550,7 +580,7 @@ class Battle::Battler
         return false
       end
       zeroGravUser = @battle.pbCheckGlobalAbility(:ZEROGRAVITY)
-      if zeroGravUser && !@battle.moldBreaker
+      if zeroGravUser && !zeroGravUser.beingMoldBroken?
         @battle.pbShowAbilitySplash(zeroGravUser)
         if Battle::Scene::USE_ABILITY_SPLASH
           @battle.pbDisplay(_INTL("{1} avoided the attack!",target.pbThis))
@@ -594,7 +624,7 @@ class Battle::Battler
         return false
       end
       if Settings::MECHANICS_GENERATION >= 6
-        if target.hasActiveAbility?(:OVERCOAT) && !@battle.moldBreaker
+        if target.hasActiveAbility?(:OVERCOAT) && !target.beingMoldBroken?
           if show_message
             @battle.pbShowAbilitySplash(target)
             if Battle::Scene::USE_ABILITY_SPLASH
@@ -633,6 +663,8 @@ class Battle::Battler
     # Lock-On
     return true if user.effects[PBEffects::LockOn] > 0 &&
                    user.effects[PBEffects::LockOnPos] == target.index
+    # Glaive Rush
+    return true if target.effects[PBEffects::Vulnerable]
     # Toxic
     return true if move.pbOverrideSuccessCheckPerHit(user, target)
     miss = false

@@ -43,8 +43,8 @@ class Battle::AI
         ret = Effectiveness::NORMAL_EFFECTIVE_ONE
       end
       # Foresight
-      if (user.hasActiveAbility?(:SCRAPPY) || target.effects[PBEffects::Foresight]) &&
-         defType == :GHOST
+      if (user.hasActiveAbility?(:SCRAPPY) || user.hasActiveAbility?(:MINDSEYE) ||
+          target.effects[PBEffects::Foresight]) && defType == :GHOST
         ret = Effectiveness::NORMAL_EFFECTIVE_ONE
       end
       # Miracle Eye
@@ -210,6 +210,14 @@ class Battle::AI
     if @battle.field.effects[PBEffects::AirLense] > 0
       ret = Effectiveness::INEFFECTIVE
     end
+    # Tera Shell
+    if target.isSpecies?(:TERAPAGOS) && target.form == 1 &&
+      target.hasActiveAbility?(:TERASHELL) && !target.hasMoldBreaker? &&
+      target.hp == target.totalhp &&
+      !move.is_a?(Battle::Move::FixedDamageMove) &&
+      !Effectiveness.not_very_effective?(ret) && !Effectiveness.ineffective?(ret)
+      ret = Effectiveness::NOT_VERY_EFFECTIVE_MULTIPLIER
+    end
     return Effectiveness::NORMAL_EFFECTIVE if moveType == :ELECTRIC &&
           user.hasActiveAbility?(:CRYSTALLINE) && ret == Effectiveness::INEFFECTIVE
     return Effectiveness::NORMAL_EFFECTIVE if moveType == :PSYCHIC &&
@@ -243,8 +251,9 @@ class Battle::AI
       case type
       when :GROUND
         return true if target.airborne? && !move.hitsFlyingTargets?
+        return true if target.hasActiveAbility?(:EARTHEATER)
       when :FIRE
-        return true if target.hasActiveAbility?(:FLASHFIRE)
+        return true if target.hasActiveAbility?([:FLASHFIRE, :WELLBAKEDBODY])
       when :WATER
         return true if target.hasActiveAbility?([:DRYSKIN, :STORMDRAIN, :WATERABSORB])
       when :GRASS
@@ -275,6 +284,7 @@ class Battle::AI
                      target.affectedByTerrain? && target.opposes?(user)
       return true if Effectiveness.not_very_effective_type?(type, targetTypes[0], targetTypes[1], targetTypes[2]) &&
                      target.hasActiveItem?(:HEALTHYSPONGE)
+      return true if move.statusMove? && target.hasActiveAbility?(:GOODASGOLD)
     end
     return false
   end
@@ -331,7 +341,7 @@ class Battle::AI
       baseDmg = 60
     when "DoublePowerIfTargetUnderwater", "DoublePowerIfTargetUnderground",
          "BindTargetDoublePowerIfTargetUnderwater", "DoublePowerIfResistedByTarget",
-         "DoublePowerIfTargetHasMoreHPThanUser"
+         "DoublePowerIfTargetHasMoreHPThanUser", "IncreasePowerIfSuperEffective"
       baseDmg = move.pbModifyDamage(baseDmg, user, target)
     # Gust, Twister, Venoshock, Smelling Salts, Wake-Up Slap, Facade, Hex, Brine,
     # Retaliate, Weather Ball, Return, Frustration, Eruption, Crush Grip,
@@ -340,10 +350,13 @@ class Battle::AI
     when "DoublePowerIfTargetInSky",
          "FlinchTargetDoublePowerIfTargetInSky",
          "DoublePowerIfTargetPoisoned",
+         "DoublePowerIfTargetPoisonedPoisonTarget",
          "DoublePowerIfTargetParalyzedCureTarget",
          "DoublePowerIfTargetAsleepCureTarget",
          "DoublePowerIfUserPoisonedBurnedParalyzed",
          "DoublePowerIfTargetStatusProblem",
+         "DoublePower30PercentChance",
+         "DoublePowerIfTargetStatusProblemBurnTarget",
          "DoublePowerIfTargetHPLessThanHalf",
          "DoublePowerIfAllyFaintedLastTurn",
          "DoublePowerIfTargetHasCrystalType",
@@ -352,12 +365,16 @@ class Battle::AI
          "DoublePowerIfTargetSharesTypeWithUser",
          "DoublePowerIfTargetIsAirborne",
          "DoublePowerIfTargetEvasionRaised",
+         "DoublePowerInElectricTerrain",
+         "IncreasePowerInSun",
+         "IncreasePowerInElectricTerrain",
          "TypeAndPowerDependOnWeather",
          "PowerHigherWithUserHappiness",
          "PowerLowerWithUserHappiness",
          "PowerHigherWithUserHP",
          "PowerLowerWithUserHPByPercent",
          "PowerHigherWithTargetHP",
+         "PowerHigherWithTargetHP100",
          "PowerHigherWithUserPositiveStatStages",
          "PowerHigherWithTargetPositiveStatStages",
          "TypeDependsOnUserIVs",
@@ -376,6 +393,8 @@ class Battle::AI
          "PowerLowerWithUserHP",
          "PowerHigherWithUserFasterThanTarget",
          "PowerHigherWithTargetWeight",
+         "PowerHigherWithTimesHit",
+         "PowerHigherWithFaintedAllies",
          "ThrowUserItemAtTarget",
          "PowerDependsOnUserStockpile"
       baseDmg = move.pbBaseDamage(baseDmg, user, target)
@@ -398,11 +417,15 @@ class Battle::AI
                       target.effects[PBEffects::Minimize]
     when "AlwaysCriticalHit", "HitTwoTimes", "HitTwoTimesPoisonTarget"   # Frost Breath, Double Kick, Twineedle
       baseDmg *= 2
+    when "HitThreeTimes"
+      baseDmg *= 3
     when "HitThreeTimesPowersUpWithEachHit"   # Triple Kick
       baseDmg *= 6   # Hits do x1, x2, x3 baseDmg in turn, for x6 in total
     when "HitTwoToFiveTimes", "HitTwoToFiveTimesAndGrantMoneyAtEndOfBattle"   # Fury Attack, Gem Shots
       if user.hasActiveAbility?(:SKILLLINK)
         baseDmg *= 5
+      elsif user.hasActiveItem?(:LOADEDDICE)
+        baseDmg = (baseDmg * 4 / 5).floor   # Average damage dealt
       else
         baseDmg = (baseDmg * 31 / 10).floor   # Average damage dealt
       end
@@ -411,12 +434,16 @@ class Battle::AI
         baseDmg *= 4   # 3 hits at 20 power = 4 hits at 15 power
       elsif user.hasActiveAbility?(:SKILLLINK)
         baseDmg *= 5
+      elsif user.hasActiveItem?(:LOADEDDICE)
+        baseDmg = (baseDmg * 4 / 5).floor   # Average damage dealt
       else
         baseDmg = (baseDmg * 31 / 10).floor   # Average damage dealt
       end
     when "HitThreeToFiveTimes"
       if user.hasActiveAbility?(:SKILLLINK)
         baseDmg *= 5
+      elsif user.hasActiveItem?(:LOADEDDICE)
+        baseDmg = (baseDmg * 4 / 5).floor   # Average damage dealt
       else
         baseDmg = (baseDmg * 48 / 13).floor   # Average damage dealt
       end
@@ -425,6 +452,14 @@ class Battle::AI
         baseDmg *= 12
       else
         baseDmg = (baseDmg * 63 / 7).floor   # Average damage dealt
+      end
+    when "HitTenTimes"
+      if user.hasActiveAbility?(:SKILLLINK)
+        baseDmg *= 10
+      elsif user.hasActiveItem?(:LOADEDDICE)
+        baseDmg = (baseDmg * 49 / 6).floor   # Average damage dealt
+      else
+        baseDmg = (baseDmg * 55 / 10).floor   # Average damage dealt
       end
     when "HitOncePerUserTeamMember"   # Beat Up
       mult = 0
@@ -579,15 +614,15 @@ class Battle::AI
         )
       end
     end
-    if skill >= PBTrainerAI.mediumSkill && !moldBreaker
+    if skill >= PBTrainerAI.mediumSkill
       user.allAllies.each do |b|
-        next if !b.abilityActive?
+        next if !b.abilityActive? || b.beingMoldBroken?
         Battle::AbilityEffects.triggerDamageCalcFromAlly(
           b.ability, user, target, move, multipliers, baseDmg, type
         )
       end
     end
-    if skill >= PBTrainerAI.bestSkill && !moldBreaker && target.abilityActive?
+    if skill >= PBTrainerAI.bestSkill && !target.beingMoldBroken? && target.abilityActive?
       # NOTE: These abilities aren't suitable for checking at the start of the
       #       round.
       abilityBlacklist = [:FILTER, :SOLIDROCK]
@@ -603,9 +638,9 @@ class Battle::AI
         )
       end
     end
-    if skill >= PBTrainerAI.bestSkill && !moldBreaker
+    if skill >= PBTrainerAI.bestSkill
       target.allAllies.each do |b|
-        next if !b.abilityActive?
+        next if !b.abilityActive? || b.beingMoldBroken?
         Battle::AbilityEffects.triggerDamageCalcFromTargetAlly(
           b.ability, user, target, move, multipliers, baseDmg, type
         )
@@ -641,6 +676,15 @@ class Battle::AI
         multipliers[:base_damage_multiplier] *= 4 / 3.0
       end
     end
+    # Beads of Ruin
+    if skill >= PBTrainerAI.mediumSkill &&
+       ((@battle.pbCheckGlobalAbility(:BEADSOFRUIN) && target.ability_id != :BEADSOFRUIN))
+      if @battle.field.effects[PBEffects::WonderRoom] > 0
+        multipliers[:defense_multiplier] *= 3 / 4.0 if move.physicalMove?(type)
+      else
+        multipliers[:defense_multiplier] *= 3 / 4.0 if move.specialMove?(type)
+      end
+    end
     # Parental Bond
     if skill >= PBTrainerAI.mediumSkill && user.hasActiveAbility?(:PARENTALBOND)
       multipliers[:base_damage_multiplier] *= 1.25
@@ -652,6 +696,10 @@ class Battle::AI
     if skill >= PBTrainerAI.mediumSkill &&
        user.effects[PBEffects::Charge] > 0 && type == :ELECTRIC
       multipliers[:base_damage_multiplier] *= 2
+    end
+    # Glaive Rush
+    if target.effects[PBEffects::Vulnerable]
+      multipliers[:final_damage_multiplier] *= 2
     end
     # Mud Sport and Water Sport
     if skill >= PBTrainerAI.mediumSkill
@@ -708,15 +756,22 @@ class Battle::AI
     end
     # Weather
     if skill >= PBTrainerAI.mediumSkill
-      case user.effectiveWeather
+      weather_type = target.effectiveWeather
+      weather_type = :Sun if user.hasActiveAbility?(:MEGASOL)
+      case weather_type
       when :Sun, :HarshSun
         case type
         when :FIRE
           multipliers[:final_damage_multiplier] *= 1.5
         when :WATER
-          multipliers[:final_damage_multiplier] /= 2
+          if move.function == "IncreasePowerInSun" &&
+            ([:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL))
+            multipliers[:final_damage_multiplier] *= 1.5
+          else
+            multipliers[:final_damage_multiplier] /= 2
+          end
         end
-      when :Rain, :HeavyRain
+      when :Rain, :HeavyRain, :Thunderstorm
         case type
         when :FIRE
           multipliers[:final_damage_multiplier] /= 2
@@ -726,6 +781,10 @@ class Battle::AI
       when :Sandstorm
         if target.pbHasType?(:ROCK) && (move.specialMove?(type) || move.function == "UseTargetSpDefInsteadOfTargetDefense") &&
            move.function != "UseTargetDefenseInsteadOfTargetSpDef"   # Psyshock
+          multipliers[:defense_multiplier] *= 1.5
+        end
+      when :Snowstorm
+        if target.pbHasType?(:ICE) && (move.physicalMove?(type) || move.function == "UseTargetDefenseInsteadOfTargetSpDef") && move.function != "UseTargetSpDefInsteadOfTargetDefense"
           multipliers[:defense_multiplier] *= 1.5
         end
       end
@@ -759,22 +818,22 @@ class Battle::AI
     # Aurora Veil, Reflect, Light Screen
     if skill >= PBTrainerAI.highSkill && !move.ignoresReflect? && !user.hasActiveAbility?(:INFILTRATOR)
       if target.pbOwnSide.effects[PBEffects::AuroraVeil] > 0
-        if @battle.pbSideBattlerCount(target) > 1
-          multipliers[:final_damage_multiplier] *= 2 / 3.0
-        else
+        if @battle.singleBattle?
           multipliers[:final_damage_multiplier] /= 2
+        else
+          multipliers[:final_damage_multiplier] *= 2 / 3.0
         end
       elsif target.pbOwnSide.effects[PBEffects::Reflect] > 0 && move.physicalMove?(type)
-        if @battle.pbSideBattlerCount(target) > 1
-          multipliers[:final_damage_multiplier] *= 2 / 3.0
-        else
+        if @battle.singleBattle?
           multipliers[:final_damage_multiplier] /= 2
+        else
+          multipliers[:final_damage_multiplier] *= 2 / 3.0
         end
       elsif target.pbOwnSide.effects[PBEffects::LightScreen] > 0 && move.specialMove?(type)
-        if @battle.pbSideBattlerCount(target) > 1
-          multipliers[:final_damage_multiplier] *= 2 / 3.0
-        else
+        if @battle.singleBattle?
           multipliers[:final_damage_multiplier] /= 2
+        else
+          multipliers[:final_damage_multiplier] *= 2 / 3.0
         end
       end
     end
@@ -847,7 +906,7 @@ class Battle::AI
       if c >= 0 && user.abilityActive?
         c = Battle::AbilityEffects.triggerCriticalCalcFromUser(user.ability, user, target, c)
       end
-      if skill >= PBTrainerAI.bestSkill && c >= 0 && !moldBreaker && target.abilityActive?
+      if skill >= PBTrainerAI.bestSkill && c >= 0 && !target.beingMoldBroken? && target.abilityActive?
         c = Battle::AbilityEffects.triggerCriticalCalcFromTarget(target.ability, user, target, c)
       end
       # Item effects that alter critical hit rate
@@ -861,7 +920,7 @@ class Battle::AI
       c = -1 if target.pbOwnSide.effects[PBEffects::LuckyChant] > 0
       if c >= 0
         c += 1 if move.highCriticalRate?
-        c += user.effects[PBEffects::FocusEnergy]
+        c += user.criticalHitRate
         c += 1 if user.effects[PBEffects::WarCryActive]
         c += 1 if user.inHyperMode? && move.type == :SHADOW
       end
@@ -932,7 +991,7 @@ class Battle::AI
         )
       end
     end
-    if skill >= PBTrainerAI.bestSkill && target.abilityActive? && !moldBreaker
+    if skill >= PBTrainerAI.bestSkill && target.abilityActive? && !target.beingMoldBroken?
       Battle::AbilityEffects.triggerAccuracyCalcFromTarget(
         target.ability, modifiers, user, target, move, type
       )

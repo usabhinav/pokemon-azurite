@@ -132,6 +132,7 @@ module GameData
     def is_mulch?;           return has_flag?("Mulch"); end
     def is_mega_stone?;      return has_flag?("MegaStone"); end   # Does NOT include Red Orb/Blue Orb
     def is_scent?;           return has_flag?("Scent"); end
+    # New Azurite flags
     def is_weird_trinket_held_item?; return has_flag?("WeirdTrinketHeldItem"); end
     def is_tasty_treat_item?; return has_flag?("TastyTreatItem"); end
 
@@ -150,6 +151,7 @@ module GameData
       return true if [:GREYSCALE, :EQUALIZERM, :EQUALIZERC].include?(@id)
       return false if species == :ARCEUS && ability != :MULTITYPE
       return false if species == :SILVALLY && ability != :RKSSYSTEM
+      return true if @id == :BOOSTERENERGY && GameData::Species.get(species).has_flag?("Paradox")
       combos = {
         :ARCEUS    => [:FISTPLATE,   :FIGHTINIUMZ,
                        :SKYPLATE,    :FLYINIUMZ,
@@ -186,14 +188,18 @@ module GameData
                        :DRAGONMEMORY,
                        :DARKMEMORY,
                        :FAIRYMEMORY],
-        :GIRATINA  => [:GRISEOUSORB],
+        :DIALGA    => [:ADAMANTCRYSTAL],
+        :PALKIA    => [:LUSTROUSGLOBE],
+        :GIRATINA  => [:GRISEOUSORB, :GRISEOUSCORE],
         :GENESECT  => [:BURNDRIVE, :CHILLDRIVE, :DOUSEDRIVE, :SHOCKDRIVE],
         :KYOGRE    => [:BLUEORB],
         :GROUDON   => [:REDORB],
         :ZACIAN    => [:RUSTEDSWORD],
         :ZAMAZENTA => [:RUSTEDSHIELD],
+        :OGERPON   => [:WELLSPRINGMASK, :HEARTHFLAMEMASK, :CORNERSTONEMASK],
         :COMBEE    => [:ROYALHONEY],
       }
+      combos[:GIRATINA].delete(:GRISEOUSORB) if Settings::MECHANICS_GENERATION >= 9
       return combos[species]&.include?(@id)
     end
   end

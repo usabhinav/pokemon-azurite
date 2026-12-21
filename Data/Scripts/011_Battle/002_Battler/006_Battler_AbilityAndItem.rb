@@ -1,7 +1,28 @@
 class Battle::Battler
+ # These abilities can only be used once while the battler remains in battle.
+  # Switching out and back in allows the ability to be used again.
+  def markAbilityUsedThisSwitchIn
+    @battle.abilitiesUsedPerSwitchIn[idxOwnSide][@pokemonIndex].push(@ability_id)
+  end
+
+  def abilityUsedThisSwitchIn?
+    return @battle.abilitiesUsedPerSwitchIn[idxOwnSide][@pokemonIndex].include?(@ability_id)
+  end
+
+  # These abilities can only be used once per battle, regardless of if the
+  # battler switches out/faints.
+  def markAbilityUsedOnce
+    @battle.abilitiesUsedOnce[idxOwnSide][@pokemonIndex].push(@ability_id)
+  end
+
+  def abilityUsedOnce?
+    return @battle.abilitiesUsedOnce[idxOwnSide][@pokemonIndex].include?(@ability_id)
+  end
+
   #=============================================================================
   # Ability trigger checks
   #=============================================================================
+
   def pbAbilitiesOnSwitchOut
     if abilityActive?
       Battle::AbilityEffects.triggerOnSwitchOut(self.ability, self, false)
@@ -24,7 +45,7 @@ class Battle::Battler
     # Check if any other battler still has Crystal Energy active
     if self.ability == :CRYSTALENERGY && !@battle.pbCheckGlobalAbility(:CRYSTALENERGY)
       # Revert battlers on field
-      @battle.allBattlers.each do |b|
+      @battle.allBattlers(true).each do |b|
         if b.crystal? || b.crystalEqualizer?
           @battle.pbUnCrystallize(b.index)
         end
@@ -58,7 +79,7 @@ class Battle::Battler
     # Check if any other battler still has Crystal Energy active
     if self.ability == :CRYSTALENERGY && !@battle.pbCheckGlobalAbility(:CRYSTALENERGY)
       # Revert battlers on field
-      @battle.allBattlers.each do |b|
+      @battle.allBattlers(true).each do |b|
         if b.crystal? || b.crystalEqualizer?
           @battle.pbUnCrystallize(b.index)
         end
@@ -83,9 +104,14 @@ class Battle::Battler
     return Battle::AbilityEffects.triggerOnHPDroppedBelowHalf(self.ability, self, move_user, @battle)
   end
 
-  def pbAbilityOnTerrainChange(ability_changed = false)
+  def pbAbilityOnTerrainChange(old_terrain, ability_changed = false)
     return if !abilityActive?
-    Battle::AbilityEffects.triggerOnTerrainChange(self.ability, self, @battle, ability_changed)
+    Battle::AbilityEffects.triggerOnTerrainChange(self.ability, self, @battle, old_terrain, ability_changed)
+  end
+
+  def pbAbilityOnWeatherChange(old_weather, ability_changed = false)
+    return if !abilityActive?
+    Battle::AbilityEffects.triggerOnWeatherChange(self.ability, self, @battle, old_weather, ability_changed)
   end
 
   # Used for Rattled's Gen 8 effect. Called when Intimidate is triggered.
@@ -98,16 +124,66 @@ class Battle::Battler
     return if @battle.pbCheckGlobalAbility(:NEUTRALIZINGGAS)
     @battle.pbDisplay(_INTL("The effects of the neutralizing gas wore off!"))
     @battle.pbEndPrimordialWeather
+    @battle.checkStatChangeResponses
     @battle.pbPriority(true).each do |b|
       next if b.fainted?
       next if !b.unstoppableAbility? && !b.abilityActive?
       Battle::AbilityEffects.triggerOnSwitchIn(b.ability, b, @battle)
     end
+    @battle.checkStatChangeResponses
   end
 
   # Called when a Pokémon (self) enters battle, at the end of each move used,
   # and at the end of each round.
   def pbContinualAbilityChecks(onSwitchIn = false)
+    # Commander
+    if isSpecies?(:TATSUGIRI) && self.ability == :COMMANDER &&
+       @effects[PBEffects::Commanding] < 0 && @effects[PBEffects::SkyDrop] < 0
+      ally = nil
+      allAllies.each do |b|
+        next if !b.isSpecies?(:DONDOZO) || b.effects[PBEffects::Transform]
+        next if @battle.pbGetOwnerIndexFromBattlerIndex(@index) != @battle.pbGetOwnerIndexFromBattlerIndex(b.index)
+        next if b.effects[PBEffects::CommandedBy] >= 0
+        next if b.effects[PBEffects::SkyDrop] >= 0
+        ally = b
+        break
+      end
+      if ally
+        @battle.scene.pbForceBattlerInvisibility(@index, false)   # In case semi-invulnerable
+        @battle.pbShowAbilitySplash(self)
+        @battle.pbCommonAnimation("Commander", self, ally)
+        @battle.scene.pbForceBattlerInvisibility(@index, true)
+        @battle.pbDisplay(_INTL("{1} was swallowed by {2} and became {3} commander!",
+                                pbThis, ally.pbThis(true), ally.pbOfThis(true)))
+        @effects[PBEffects::Commanding] = ally.index
+        ally.effects[PBEffects::CommandedBy] = @index
+        # Reset various values
+        @battle.pbClearChoice(@index)
+        @effects[PBEffects::Bide] = 0
+        @effects[PBEffects::HyperBeam] = 0
+        @effects[PBEffects::Outrage] = 0
+        @effects[PBEffects::Rollout] = 0
+        @effects[PBEffects::TwoTurnAttack] = nil
+        @effects[PBEffects::Uproar] = 0
+        @currentMove = nil
+        pbBeginTurn(nil)   # To clear all temporary effects
+        @effects[PBEffects::Encore]     = 0
+        @effects[PBEffects::EncoreMove] = nil
+        @effects[PBEffects::BeakBlast] = false
+        @effects[PBEffects::GemConsumed] = nil
+        @effects[PBEffects::ShellTrap] = false
+        # Raise ally's stats
+        stat_ups = [:ATTACK, 2, :DEFENSE, 2, :SPECIAL_ATTACK, 2, :SPECIAL_DEFENSE, 2, :SPEED, 2]
+        show_anim = true
+        (stat_ups.length / 2).times do |i|
+          next if !ally.pbCanRaiseStatStage?(stat_ups[i * 2], self)
+          if ally.pbRaiseStatStage(stat_ups[i * 2], stat_ups[(i * 2) + 1], self, show_anim)
+            show_anim = false
+          end
+        end
+        @battle.pbHideAbilitySplash(self)
+      end
+    end
     # Crystal Energy switch in message
     if hasActiveAbility?(:CRYSTALENERGY) && onSwitchIn
       @battle.pbShowAbilitySplash(self)
@@ -116,12 +192,11 @@ class Battle::Battler
     end
     # Check for end of primordial weather
     @battle.pbEndPrimordialWeather
-    # Incomprehensible	
+    # Incomprehensible
     if hasActiveAbility?(:INCOMPREHENSIBLE)	
       abilityList = []	
       GameData::Ability.each { |a|	
-        next if ungainableAbility?(a.id) || a.id == self.ability ||
-                [:POWEROFALCHEMY, :RECEIVER, :TRACE, :INCOMPREHENSIBLE].include?(a.id)	
+        next if ungainableAbility?(a.id) || a.id == self.ability || [:INCOMPREHENSIBLE].include?(a.id)	
         abilityList.push(a.id)	
       }	
       newAbil = abilityList[@battle.pbRandom(abilityList.length)]	
@@ -149,8 +224,7 @@ class Battle::Battler
       #       up later. Essentials ignores this, and allows Trace to trigger
       #       whenever it can even in Gen 5 battle mechanics.
       choices = @battle.allOtherSideBattlers(@index).select { |b|
-        next !b.ungainableAbility? &&
-             ![:POWEROFALCHEMY, :RECEIVER, :TRACE, :INCOMPREHENSIBLE].include?(b.ability_id)
+        next !b.ungainableAbility? && ![:INCOMPREHENSIBLE].include?(b.ability_id)
       }
       if choices.length > 0
         choice = choices[@battle.pbRandom(choices.length)]
@@ -167,7 +241,7 @@ class Battle::Battler
     if isSpecies?(:KINDESHU) && self.ability == :EFFULGE
       threatened = self.hp <= self.totalhp / 4
       threatenedOpponent = nil
-      self.eachOpposing do |b|
+      self.eachOpposing(true) do |b|
         next if b.hp > b.totalhp / 4
         threatenedOpponent = b
         break
@@ -203,7 +277,7 @@ class Battle::Battler
     # Negation
     if hasActiveAbility?(:NEGATION) && !@battle.pbCheckGlobalAbility(:CRYSTALENERGY)
       # Revert battlers on field
-      @battle.allBattlers.each do |b|
+      @battle.allBattlers(true).each do |b|
         next if b.index == self.index
         if b.mega? || b.megaEqualizer?
           @battle.pbUnMegaEvolve(b.index)
@@ -212,7 +286,7 @@ class Battle::Battler
         elsif b.primal?
           @battle.pbPrimalUnReversion(b.index)
         elsif b.isSpecies?(:GRENINJA) && b.form == 2
-          @battle.battleBond[b.index&1][b.pokemonIndex] = false
+          @battle.abilitiesUsedOnce[b.index&1][b.pokemonIndex].delete(:BATTLEBOND)
           b.pbChangeForm(1,_INTL("{1} reverted to its base form.", b.pbThis))
         elsif b.isSpecies?(:KOSURITE) && b.form == 1
           b.pbChangeForm(0,_INTL("{1} reverted to its encased form.", b.pbThis))
@@ -246,7 +320,7 @@ class Battle::Battler
     # Crystal Energy
     if hasActiveAbility?(:CRYSTALENERGY)
       # Crystallize battlers on field
-      @battle.allBattlers.each do |b|
+      @battle.allBattlers(true).each do |b|
         if (b.hasCrystalWithoutItemCheck? && !b.crystal?) || (b.item == :EQUALIZERC && !b.crystalEqualizer?)
           if b.mega? || b.megaEqualizer?
             side  = self.idxOwnSide
@@ -386,6 +460,11 @@ class Battle::Battler
         @battle.pbSetSeen(self)
       end
     end
+    @battle.abilitiesUsedPerSwitchIn[idxOwnSide][@pokemonIndex].delete(oldAbil)
+    if self.ability != :CUDCHEW
+      @effects[PBEffects::CudChewBerry]   = nil
+      @effects[PBEffects::CudChewCounter] = 0
+    end
     @effects[PBEffects::Incomprehensible] = false
     @effects[PBEffects::GastroAcid] = false if unstoppableAbility?
     @effects[PBEffects::SlowStart]  = 0 if self.ability != :SLOWSTART
@@ -394,8 +473,10 @@ class Battle::Battler
     @battle.pbEndPrimordialWeather
     # Revert form if Flower Gift/Forecast was lost
     pbCheckFormOnWeatherChange(true)
-    # Abilities that trigger when the terrain changes
-    pbAbilityOnTerrainChange(true)
+    pbCheckFormOnTerrainChange(true)
+    # Abilities that trigger when the weather/terrain changes
+    pbAbilityOnWeatherChange(@battle.field.weather, true)
+    pbAbilityOnTerrainChange(@battle.field.terrain, true)
   end
 
   def pbTriggerAbilityOnGainingIt
@@ -442,7 +523,13 @@ class Battle::Battler
       @effects[PBEffects::PickupItem] = @item_id
       @effects[PBEffects::PickupUse]  = @battle.nextPickupUse
     end
-    setBelched if belch && self.item.is_berry?
+    if self.item.is_berry?
+      setBelched if belch
+      if hasActiveAbility?(:CUDCHEW)
+        @effects[PBEffects::CudChewBerry]   = @item_id
+        @effects[PBEffects::CudChewCounter] = 2
+      end
+    end
     pbRemoveItem
     pbSymbiosis if symbiosis
   end
@@ -489,6 +576,9 @@ class Battle::Battler
       @battle.pbHideAbilitySplash(self)
     end
     pbConsumeItem if own_item
+    if fling && GameData::Item.get(item_to_use).is_berry?
+      @effects[PBEffects::CudChewBerry] = GameData::Item.get(item_to_use).id
+    end
     pbSymbiosis if !own_item && !fling   # Bug Bite/Pluck users trigger Symbiosis
   end
 
@@ -524,7 +614,8 @@ class Battle::Battler
     if Battle::ItemEffects.triggerHPHeal(itm, self, @battle, !item_to_use.nil?)
       pbHeldItemTriggered(itm, item_to_use.nil?, fling)
     elsif !item_to_use
-      pbItemTerrainStatBoostCheck
+      pbItemOnWeatherChange(@battle.field.weather)
+      pbItemOnTerrainChange(@battle.field.terrain)
     end
   end
 
@@ -555,8 +646,8 @@ class Battle::Battler
     end
   end
 
-  # Used for White Herb (restore lowered stats). Only called by Moody and Sticky
-  # Web, as all other stat reduction happens because of/during move usage and
+  # Used for White Herb (restore lowered stats). Only called upon switch in and
+  # in EOR, as all other stat reduction happens because of/during move usage and
   # this handler is also called at the end of each move's usage.
   # item_to_use is an item ID for Bug Bite/Pluck and Fling, and nil otherwise.
   # fling is for Fling only.
@@ -569,10 +660,17 @@ class Battle::Battler
     end
   end
 
-  # Called when the battle terrain changes and when a Pokémon loses HP.
-  def pbItemTerrainStatBoostCheck
+  def pbItemOnWeatherChange(old_weather)
     return if !itemActive?
-    if Battle::ItemEffects.triggerTerrainStatBoost(self.item, self, @battle)
+    if Battle::ItemEffects.triggerOnWeatherChange(self.item, self, @battle, old_weather)
+      pbHeldItemTriggered(self.item)
+    end
+  end
+
+  # Called when the battle terrain changes and when a Pokémon loses HP.
+  def pbItemOnTerrainChange(old_terrain)
+    return if !itemActive?
+    if Battle::ItemEffects.triggerOnTerrainChange(self.item, self, @battle, old_terrain)
       pbHeldItemTriggered(self.item)
     end
   end
@@ -600,9 +698,11 @@ class Battle::Battler
   end
 
   def pbItemsOnUnnerveEnding
+    @battle.checkStatChangeResponses
     @battle.pbPriority(true).each do |b|
       b.pbHeldItemTriggerCheck if b.item&.is_berry?
     end
+    @battle.checkStatChangeResponses
   end
 
   #=============================================================================

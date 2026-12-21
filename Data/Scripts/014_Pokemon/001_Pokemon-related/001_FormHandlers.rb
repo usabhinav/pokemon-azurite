@@ -136,6 +136,28 @@ end
 # Regular form differences
 #===============================================================================
 
+# NOTE: After releasing the game, we decided to add Generation 9 Pokemon and
+# forms, but many of the new form numbers from the Essentials engine collided
+# with our own, such as Darkrai form 1 mapping to its Crystal form in our engine
+# while mapping to its Mega form in Essentials. We decided to renumber the
+# incoming forms instead of our own, so here is a list of differences.
+# For each row, the first number is the form number in Essentials, and second
+# number is what we changed it to in our engine.
+# VOLTORB            1 -> 2
+# ELECTRODE          1 -> 2
+# SNEASEL            1 -> 2
+# SLIGGOO            1 -> 2
+# GOODRA             1 -> 2
+# AVALUGG            1 -> 2
+# RAICHU             2 -> 4
+# RAICHU             3 -> 5
+# STARMIE            1 -> 2
+# LUCARIO            2 -> 3
+# FROSLASS           1 -> 2
+# DARKRAI            1 -> 2
+# SCOLIPEDE          1 -> 2
+# SCRAFTY            1 -> 2
+
 MultipleForms.register(:UNOWN, {
   "getFormOnCreation" => proc { |pkmn|
     next rand(28)
@@ -259,10 +281,9 @@ MultipleForms.register(:ROTOM, {
 
 MultipleForms.register(:GIRATINA, {
   "getForm" => proc { |pkmn|
-    next 1 if pkmn.hasItem?(:GRISEOUSORB)
-    if $game_map && $game_map.metadata&.has_flag?("DistortionWorld")
-      next 1
-    end
+    next 1 if pkmn.hasItem?(:GRISEOUSCORE)
+    next 1 if pkmn.hasItem?(:GRISEOUSORB) && Settings::MECHANICS_GENERATION <= 8
+    next 1 if $game_map&.metadata&.has_flag?("DistortionWorld")
     next 0
   }
 })
@@ -356,6 +377,21 @@ MultipleForms.register(:ARCEUS, {
       break if ret > 0
     end
     next ret
+  }
+})
+
+MultipleForms.register(:BASCULIN, {
+  "getForm" => proc { |pkmn|
+    if pkmn.form_simple >= 2
+      next (pkmn.female?) ? 3 : 2
+    end
+    next pkmn.form_simple
+  }
+})
+
+MultipleForms.register(:BASCULEGION, {
+  "getForm" => proc { |pkmn|
+    next (pkmn.female?) ? 3 : 2
   }
 })
 
@@ -479,6 +515,7 @@ MultipleForms.register(:FURFROU, {
 
 MultipleForms.register(:ESPURR, {
   "getForm" => proc { |pkmn|
+    next if pkmn.form_simple >= 2   # Don't change form number if Mega Evolved
     next pkmn.gender
   }
 })
@@ -514,8 +551,40 @@ MultipleForms.register(:XERNEAS, {
 })
 
 MultipleForms.register(:ZYGARDE, {
+  "changePokemonOnMegaEvolving" => proc { |battler, pkmn|
+    next if !GameData::Move.exists?(:NIHILLIGHT)
+    pkmn_move = nil
+    pkmn.moves.each_with_index do |move, i|
+      next if move.id != :COREENFORCER
+      move.id = :NIHILLIGHT
+      pkmn_move = move
+      break
+    end
+    if pkmn_move
+      battler.moves.each_with_index do |move, i|
+        next if move.id != :COREENFORCER
+        battler.moves[i] = Battle::Move.from_pokemon_move(battler.battle, pkmn_move)
+      end
+    end
+  },
   "getFormOnLeavingBattle" => proc { |pkmn, battle, usedInBattle, endBattle|
-    next pkmn.form - 2 if pkmn.form >= 2 && (pkmn.fainted? || endBattle)
+    if pkmn.fainted? || endBattle
+      # NOTE: We have to change the Pokémon out of its Mega Evolution form here
+      #       rather than after the battle, because the form it Mega Evolves
+      #       from is a battle-only form that itself needs to be changed at the
+      #       same time. This only applies if the Pokémon was unfainted and Mega
+      #       Evolved at the end of battle; fainting during battle cancels Mega
+      #       Evolution normally.
+      new_form = pkmn.form
+      new_form -= 2 if new_form >= 4   # Mega Evolution
+      new_form -= 2 if new_form >= 2   # Complete Forme
+      next new_form
+    end
+  },
+  "changePokemonOnLeavingBattle" => proc { |pkmn, battle, usedInBattle, endBattle|
+    if pkmn.fainted? || endBattle
+      pkmn.moves.each { |move| move.id = :COREENFORCER if move.id == :NIHILLIGHT }
+    end
   }
 })
 
@@ -528,6 +597,20 @@ MultipleForms.register(:HOOPA, {
   },
   "onSetForm" => proc { |pkmn, form, oldForm|
     pkmn.time_form_set = (form > 0) ? pbGetTimeNow.to_i : nil
+    if Settings::MECHANICS_GENERATION >= 9
+      if form == 0   # Confined
+        old_move = :HYPERSPACEHOLE
+        new_move = :HYPERSPACEFURY
+      elsif form == 1   # Unbound
+        old_move = :HYPERSPACEFURY
+        new_move = :HYPERSPACEHOLE
+      end
+      if GameData::Move.exists?(new_move)
+        pkmn.moves.each_with_index do |move, i|
+          move.id = new_move if move.id == old_move
+        end
+      end
+    end
   }
 })
 
@@ -782,6 +865,87 @@ MultipleForms.register(:COMBEE, {
   }
 })
 
+MultipleForms.register(:OGERPON, {
+  "getForm" => proc { |pkmn|
+    next 1 if pkmn.hasItem?(:WELLSPRINGMASK)
+    next 2 if pkmn.hasItem?(:HEARTHFLAMEMASK)
+    next 3 if pkmn.hasItem?(:CORNERSTONEMASK)
+    next 0
+  }
+})
+
+MultipleForms.register(:TERAPAGOS, {
+  "getFormOnLeavingBattle" => proc { |pkmn, battle, usedInBattle, endBattle|
+    next 0 if endBattle || (pkmn.fainted? && pkmn.form >= 2)
+  }
+})
+
+MultipleForms.register(:PALAFIN, {
+  "getFormOnLeavingBattle" => proc { |pkmn, battle, usedInBattle, endBattle|
+    next 0 if endBattle
+    next 1 if pkmn.able? && pkmn.hasAbility?(:ZEROTOHERO) && usedInBattle && !endBattle   # Switched out while unfainted
+    next pkmn.form
+  }
+})
+
+MultipleForms.register(:DUNSPARCE, {
+  "getFormOnCreation" => proc { |pkmn|
+    next (rand(100) == 0) ? 1 : 0   # 99% form 0, 1% form 1
+  }
+})
+
+MultipleForms.register(:LECHONK, {
+  "getForm" => proc { |pkmn|
+    next pkmn.gender
+  }
+})
+
+MultipleForms.copy(:LECHONK, :OINKOLOGNE)
+
+MultipleForms.register(:TANDEMAUS, {
+  "getFormOnCreation" => proc { |pkmn|
+    next (rand(100) == 0) ? 1 : 0   # 99% form 0, 1% form 1
+  }
+})
+
+MultipleForms.copy(:TANDEMAUS, :MAUSHOLD)
+
+MultipleForms.register(:SQUAWKABILLY, {
+  "getFormOnCreation" => proc { |pkmn|
+    next rand(4)
+  }
+})
+
+MultipleForms.register(:TATSUGIRI, {
+  "getFormOnCreation" => proc { |pkmn|
+    next rand(3)
+  }
+})
+
+# NOTE: Wild Dudunsparce is always form 0.
+# NOTE: Wild Gimmighoul is always form 0.
+
+MultipleForms.register(:POLTCHAGEIST, {
+  "getFormOnCreation" => proc { |pkmn|
+    next 1 if rand(100) < 10   # Artisan
+    next 0                     # Counterfeit
+  }
+})
+
+MultipleForms.copy(:POLTCHAGEIST, :SINISTCHA)
+
+MultipleForms.register(:DIALGA, {
+  "getForm" => proc { |pkmn|
+    next pkmn.hasItem?(:ADAMANTCRYSTAL) ? 1 : 0
+  }
+})
+
+MultipleForms.register(:PALKIA, {
+  "getForm" => proc { |pkmn|
+    next pkmn.hasItem?(:LUSTROUSGLOBE) ? 1 : 0
+  }
+})
+
 
 #===============================================================================
 # Regional forms
@@ -807,10 +971,17 @@ MultipleForms.register(:RATTATA, {
   }
 })
 
-MultipleForms.copy(:RATTATA, :SANDSHREW, :VULPIX, :DIGLETT, :MEOWTH, :GEODUDE,
-                   :GRIMER, :PONYTA, :FARFETCHD, :CORSOLA, :ZIGZAGOON,
-                   :DARUMAKA, :YAMASK, :STUNFISK, :SLOWPOKE, :ARTICUNO, :ZAPDOS,
-                   :MOLTRES)
+MultipleForms.copy(
+  # Alolan forms
+  :RATTATA, :SANDSHREW, :VULPIX, :DIGLETT, :MEOWTH, :GEODUDE, :GRIMER,
+  # Galarian forms (excluding Meowth which is above)
+  :PONYTA, :SLOWPOKE, :FARFETCHD, :ARTICUNO, :ZAPDOS, :MOLTRES, :CORSOLA,
+  :ZIGZAGOON, :DARUMAKA, :YAMASK, :STUNFISK,
+  # Hisuian forms
+  :GROWLITHE, :VOLTORB, :QWILFISH, :SNEASEL, :ZORUA,
+  # Paldean forms
+  :TAUROS, :WOOPER
+)
 
 #===============================================================================
 # Regional forms

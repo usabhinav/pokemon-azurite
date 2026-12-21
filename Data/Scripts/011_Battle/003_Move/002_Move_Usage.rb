@@ -10,11 +10,13 @@ class Battle::Move
 
   # Reset move usage counters (child classes can increment them).
   def pbChangeUsageCounters(user, specialUsage)
+    user.effects[PBEffects::AllySwitchRate] = 1
     user.effects[PBEffects::FuryCutter]   = 0
     user.effects[PBEffects::RhythmBeat]   = 0
     user.effects[PBEffects::ParentalBond] = 0
     user.effects[PBEffects::ProtectRate]  = 1
 	  user.effects[PBEffects::GreatShield]  = false
+    user.effects[PBEffects::GigatonHammer]  = false
     @battle.field.effects[PBEffects::FusionBolt]  = false
     @battle.field.effects[PBEffects::FusionFlare] = false
   end
@@ -42,6 +44,7 @@ class Battle::Move
 
   def pbContactMove?(user)
     return false if user.hasActiveAbility?(:LONGREACH)
+    return false if punchingMove? && user.hasActiveItem?(:PUNCHINGGLOVE)
     return contactMove?
   end
 
@@ -103,9 +106,8 @@ class Battle::Move
   # Check if target is immune to the move because of its ability
   #=============================================================================
   def pbImmunityByAbility(user, target, show_message)
-    return false if @battle.moldBreaker
     ret = false
-    if target.abilityActive?
+    if target.abilityActive? && !target.beingMoldBroken?
       ret = Battle::AbilityEffects.triggerMoveImmunity(target.ability, user, target,
                                                        self, @calcType, @battle, show_message)
     end
@@ -155,8 +157,7 @@ class Battle::Move
   end
 
   def pbMoveFailedAromaVeil?(user, target, showMessage = true)
-    return false if @battle.moldBreaker
-    if target.hasActiveAbility?(:AROMAVEIL)
+    if target.hasActiveAbility?(:AROMAVEIL) && !target.beingMoldBroken?
       if showMessage
         @battle.pbShowAbilitySplash(target)
         if Battle::Scene::USE_ABILITY_SPLASH
@@ -170,16 +171,16 @@ class Battle::Move
       return true
     end
     target.allAllies.each do |b|
-      next if !b.hasActiveAbility?(:AROMAVEIL)
+      next if !b.hasActiveAbility?(:AROMAVEIL) || b.beingMoldBroken?
       if showMessage
-        @battle.pbShowAbilitySplash(target)
+        @battle.pbShowAbilitySplash(b)
         if Battle::Scene::USE_ABILITY_SPLASH
           @battle.pbDisplay(_INTL("{1} is unaffected!", target.pbThis))
         else
           @battle.pbDisplay(_INTL("{1} is unaffected because of {2}'s {3}!",
                                   target.pbThis, b.pbThis(true), b.abilityName))
         end
-        @battle.pbHideAbilitySplash(target)
+        @battle.pbHideAbilitySplash(b)
       end
       return true
     end
@@ -197,19 +198,19 @@ class Battle::Move
       return
     end
     # Ice Face will take the damage
-    if !@battle.moldBreaker && target.isSpecies?(:EISCUE) &&
+    if !target.beingMoldBroken? && target.isSpecies?(:EISCUE) &&
        target.form == 0 && target.ability == :ICEFACE && physicalMove?
       target.damageState.iceFace = true
       return
     end
     # Disguise will take the damage
-    if !@battle.moldBreaker && target.isSpecies?(:MIMIKYU) &&
+    if !target.beingMoldBroken? && target.isSpecies?(:MIMIKYU) &&
        target.form == 0 && target.ability == :DISGUISE
       target.damageState.disguise = true
       return
     end
     # Shed Body will take the damage
-    if !@battle.moldBreaker && target.hasActiveAbility?(:SHEDBODY) && !target.effects[PBEffects::ShedBody]
+    if !target.beingMoldBroken? && target.hasActiveAbility?(:SHEDBODY) && !target.effects[PBEffects::ShedBody]
       target.damageState.disguise = true
       target.effects[PBEffects::ShedBody] = true
       return
@@ -237,7 +238,7 @@ class Battle::Move
         target.damageState.endured = true
         damage -= 1
       elsif damage == target.totalhp && @function != "OHKOUnstoppable"
-        if target.hasActiveAbility?(:STURDY) && !@battle.moldBreaker
+        if target.hasActiveAbility?(:STURDY) && !target.beingMoldBroken?
           target.damageState.sturdy = true
           damage -= 1
         elsif target.hasActiveItem?(:FOCUSSASH) && target.hp == target.totalhp
@@ -312,13 +313,29 @@ class Battle::Move
   #=============================================================================
   # Messages upon being hit
   #=============================================================================
+
   def pbEffectivenessMessage(user, target, numTargets = 1)
+    return if self.is_a?(Battle::Move::FixedDamageMove)
     return if target.damageState.disguise || target.damageState.iceFace
-    if Effectiveness.super_effective?(target.damageState.typeMod)
+    if Settings::MORE_TYPE_EFFECTIVENESS_MESSAGES &&
+       Effectiveness.extremely_effective?(target.damageState.typeMod)
+      if numTargets > 1
+        @battle.pbDisplay(_INTL("It's extremely effective on {1}!", target.pbThis(true)))
+      else
+        @battle.pbDisplay(_INTL("It's extremely effective!"))
+      end
+    elsif Effectiveness.super_effective?(target.damageState.typeMod)
       if numTargets > 1
         @battle.pbDisplay(_INTL("It's super effective on {1}!", target.pbThis(true)))
       else
         @battle.pbDisplay(_INTL("It's super effective!"))
+      end
+    elsif Settings::MORE_TYPE_EFFECTIVENESS_MESSAGES &&
+          Effectiveness.mostly_ineffective?(target.damageState.typeMod)
+      if numTargets > 1
+        @battle.pbDisplay(_INTL("It's mostly ineffective on {1}...", target.pbThis(true)))
+      else
+        @battle.pbDisplay(_INTL("It's mostly ineffective..."))
       end
     elsif Effectiveness.not_very_effective?(target.damageState.typeMod)
       if numTargets > 1

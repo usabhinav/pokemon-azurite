@@ -63,3 +63,6 @@ Cymbal Clap
 Cadenza
 War Cry
 Bassquake
+Alluring Voice
+Torch Song
+Psychic Noise

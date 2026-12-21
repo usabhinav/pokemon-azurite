@@ -278,7 +278,6 @@ Volt Tail
 Leek Slap
 Boyfriends
 Irongrip
-Pounce
 Tantrum
 Stretch Kick
 Nippy Yip
@@ -354,3 +353,35 @@ Swoop In
 Tornado Tackle
 Mystic Edge
 Forest Fire Attack
+Kowtow Cleave
+Ceaseless Edge
+Comeuppance
+Glaive Rush
+Double Shock
+Electro Drift
+Supercell Slam
+Axe Kick
+Collision Course
+Upper Hand
+Bitter Blade
+Temper Flare
+Rage Fist
+Trailblaze
+Headlong Rush
+Ice Spinner
+Hyper Drill
+Raging Bull
+Population Bomb
+Dire Claw
+Mortal Spin
+Psyblade
+Psyshield Bash
+Mighty Cleave
+Stone Axe
+Spin Out
+Hard Press
+Wave Crash
+Aqua Step
+Jet Punch
+Triple Dive
+Pounce

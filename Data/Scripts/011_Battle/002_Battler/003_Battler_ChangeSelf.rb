@@ -47,7 +47,7 @@ class Battle::Battler
     end
     # Healing Crown (boosts healing amount from ALL effects (drain, self-healing, etc.) except items used from bags (ex. Potions))
     has_healing_crown = false
-    @battle.eachSameSideBattler(self.index) do |b|
+    @battle.eachSameSideBattler(self.index, true) do |b|
       next if from_bag
       has_healing_crown = true if b.pbHasType?(:LIGHT) && b.hasActiveItem?(:HEALINGCROWN)
     end
@@ -102,6 +102,16 @@ class Battle::Battler
     return if @fainted   # Has already fainted properly
     # Increase faint counter
     @pokemon.increase_faint_count if @pokemon
+    @battle.sideFaintCounts[idxOwnSide] += 1
+    @battle.scene.pbForceBattlerInvisibility(@index, false)
+    if @effects[PBEffects::Commanding] >= 0
+      @effects[PBEffects::Commanding] = -1
+      @battle.battlers[@effects[PBEffects::Commanding]].effects[PBEffects::CommandedBy] = -1
+    elsif @effects[PBEffects::CommandedBy] >= 0
+      @battle.scene.pbForceBattlerInvisibility(@effects[PBEffects::CommandedBy], false)
+      @effects[PBEffects::CommandedBy] = -1
+      @battle.battlers[@effects[PBEffects::CommandedBy]].effects[PBEffects::Commanding] = -1
+    end
     # Shed Spikes Armor
     if @effects[PBEffects::SpikesArmor] > 0
       pbOwnSide.effects[PBEffects::Spikes] += [@effects[PBEffects::SpikesArmor], 3].min
@@ -134,7 +144,7 @@ class Battle::Battler
     end
     # Air Carry
     if @effects[PBEffects::AirCarryTurnCount] > 0
-      @battle.allSameSideBattlers(@index).each do |b|
+      @battle.allSameSideBattlers(@index, true).each do |b|
         b.effects[PBEffects::AirCarryUserIndex] = -1 if b.effects[PBEffects::AirCarryUserIndex] == @index
       end
       @effects[PBEffects::AirCarryTurnCount] = 0
@@ -151,7 +161,7 @@ class Battle::Battler
     self.statusCount = 0
     # Lose happiness
     if @pokemon && @battle.internalBattle
-      badLoss = @battle.allOtherSideBattlers(@index).any? { |b| b.level >= self.level + 30 }
+      badLoss = @battle.allOtherSideBattlers(@index, true).any? { |b| b.level >= self.level + 30 }
       @pokemon.changeHappiness((badLoss) ? "faintbad" : "faint")
     end
     # Reset form
@@ -227,6 +237,7 @@ class Battle::Battler
       @effects[PBEffects::Type3] = nil
     end
     @effects[PBEffects::BurnUp] = false
+    @effects[PBEffects::DoubleShock] = false
     @effects[PBEffects::Roost]  = false
   end
 
@@ -234,6 +245,7 @@ class Battle::Battler
     @types = @pokemon.types
     @effects[PBEffects::Type3]  = nil
     @effects[PBEffects::BurnUp] = false
+    @effects[PBEffects::DoubleShock] = false
     @effects[PBEffects::Roost]  = false
   end
 
@@ -246,6 +258,10 @@ class Battle::Battler
     oldDmg = @totalhp - @hp
     self.form = newForm
     pbUpdate(true)
+    # Update total HP on level up so that Berserker Bracelet doesn't proc again
+    if hasActiveItem?(:BERSERKERBRACELET)
+      @totalhp = @pokemon.totalhp / 2
+    end
     @hp = @totalhp - oldDmg
     @effects[PBEffects::WeightChange] = 0 if Settings::MECHANICS_GENERATION >= 6
     @battle.scene.pbChangePokemon(self, @pokemon)
@@ -256,17 +272,21 @@ class Battle::Battler
   end
 
   # Same as pbChangeForm but without fainted? check
-  def pbChangeFormStandWatch(newForm,msg)
+  def pbChangeFormStandWatch(newForm, msg)
     return if @effects[PBEffects::Transform] || @form==newForm
     oldForm = @form
     oldDmg = @totalhp-@hp
     self.form = newForm
     pbUpdate(true)
-    @hp = @totalhp-oldDmg
+     # Update total HP on level up so that Berserker Bracelet doesn't proc again
+    if hasActiveItem?(:BERSERKERBRACELET)
+      @totalhp = @pokemon.totalhp / 2
+    end
+    @hp = @totalhp - oldDmg
     @effects[PBEffects::WeightChange] = 0 if Settings::MECHANICS_GENERATION >= 6
-    @battle.scene.pbChangePokemon(self,@pokemon)
+    @battle.scene.pbChangePokemon(self, @pokemon)
     @battle.scene.pbRefreshOne(@index)
-    @battle.pbDisplay(msg) if msg && msg!=""
+    @battle.pbDisplay(msg) if msg && msg != ""
     PBDebug.log("[Form changed] #{pbThis} changed from form #{oldForm} to form #{newForm}")
     @battle.pbSetSeen(self)
   end
@@ -298,7 +318,7 @@ class Battle::Battler
         case effectiveWeather
         when :Sun, :HarshSun                    then newForm = 1
         when :Rain, :HeavyRain, :Thunderstorm   then newForm = 2
-        when :Hail                              then newForm = 3
+        when :Hail, :Snowstorm                  then newForm = 3
         end
         if @form != newForm
           @battle.pbShowAbilitySplash(self, true)
@@ -310,7 +330,7 @@ class Battle::Battler
       end
     end
     # Cherrim - Flower Gift
-    if isSpecies?(:CHERRIM)
+    if isSpecies?(:CHERRIM) && @form < 2 # Not mega evolved
       if hasActiveAbility?(:FLOWERGIFT)
         newForm = 0
         newForm = 1 if [:Sun, :HarshSun].include?(effectiveWeather)
@@ -325,9 +345,12 @@ class Battle::Battler
     end
     # Eiscue - Ice Face
     if !ability_changed && isSpecies?(:EISCUE) && self.ability == :ICEFACE &&
-       @form == 1 && effectiveWeather == :Hail
+       @form == 1 && [:Hail, :Snowstorm].include?(effectiveWeather)
       @canRestoreIceFace = true   # Changed form at end of round
     end
+  end
+
+  def pbCheckFormOnTerrainChange(ability_changed = false)
   end
 
   # Checks the Pokémon's form and updates it if necessary. Used for when a
@@ -338,7 +361,7 @@ class Battle::Battler
     # Form changes upon entering battle and when the weather changes
     pbCheckFormOnWeatherChange if !endOfRound
     # Darmanitan - Zen Mode
-    if isSpecies?(:DARMANITAN) && self.ability == :ZENMODE
+    if isSpecies?(:DARMANITAN) && self.ability == :ZENMODE && @form < 4 # Not mega evolved
       if @hp <= @totalhp / 2
         if @form.even?
           @battle.pbShowAbilitySplash(self, true)
@@ -392,10 +415,18 @@ class Battle::Battler
       pbChangeForm(newForm, _INTL("{1} transformed into its Complete Forme!", pbThis))
     end
     # Morpeko - Hunger Switch
-    if isSpecies?(:MORPEKO) && hasActiveAbility?(:HUNGERSWITCH) && endOfRound
+    if isSpecies?(:MORPEKO) && !@effects[PBEffects::Transform] &&
+       hasActiveAbility?(:HUNGERSWITCH) && endOfRound
       # Intentionally doesn't show the ability splash or a message
       newForm = (@form + 1) % 2
       pbChangeForm(newForm, nil)
+    end
+    # Terapagos - Tera Shift
+    if isSpecies?(:TERAPAGOS) && !@effects[PBEffects::Transform] &&
+       self.ability == :TERASHIFT && @form == 0
+      @battle.pbShowAbilitySplash(self, true)
+      @battle.pbHideAbilitySplash(self)
+      pbChangeForm(1, _INTL("{1} transformed!", pbThis))
     end
   end
 
@@ -403,6 +434,7 @@ class Battle::Battler
     oldAbil = @ability_id
     @effects[PBEffects::Transform]        = true
     @effects[PBEffects::TransformSpecies] = target.species
+    self.form = target.form
     pbChangeTypes(target)
     self.ability = target.ability
     @attack  = target.attack
@@ -412,8 +444,8 @@ class Battle::Battler
     @speed   = target.speed
     GameData::Stat.each_battle { |s| @stages[s.id] = target.stages[s.id] }
     if Settings::NEW_CRITICAL_HIT_RATE_MECHANICS
-      @effects[PBEffects::FocusEnergy] = target.effects[PBEffects::FocusEnergy]
-      @effects[PBEffects::LaserFocus]  = target.effects[PBEffects::LaserFocus]
+      setCriticalHitRate(target.criticalHitRate)
+      @effects[PBEffects::LaserFocus] = target.effects[PBEffects::LaserFocus]
     end
     @moves.clear
     target.moves.each_with_index do |m, i|
@@ -424,6 +456,7 @@ class Battle::Battler
     @effects[PBEffects::Disable]      = 0
     @effects[PBEffects::DisableMove]  = nil
     @effects[PBEffects::WeightChange] = target.effects[PBEffects::WeightChange]
+    @battle.hitsTakenCounts[idxOwnSide][pokemonIndex] = @battle.hitsTakenCounts[target.idxOwnSide][target.pokemonIndex]
     @battle.scene.pbRefreshOne(@index)
     @battle.pbDisplay(_INTL("{1} transformed into {2}!", pbThis, target.pbThis(true)))
     pbOnLosingAbility(oldAbil)

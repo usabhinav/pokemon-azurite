@@ -63,6 +63,7 @@ class DynamicPokemonSprite
   attr_reader :loaded, :selected, :isSub, :pulse
   attr_reader :viewport, :pokemon, :species, :form
   attr_reader :battle
+  attr_reader :forceInvisible
   #-----------------------------------------------------------------------------
   #  class inspector
   #-----------------------------------------------------------------------------
@@ -259,7 +260,7 @@ class DynamicPokemonSprite
   #-----------------------------------------------------------------------------
   def visible=(val)
     return if @hidden
-    @sprite.visible = val
+    @sprite.visible = !@forceInvisible && val
     if @fp
       val = false if @hidden || @fainted
       for key in @fp.keys
@@ -268,10 +269,17 @@ class DynamicPokemonSprite
         else
           val = false if !@isShadow
         end
-        @fp[key].visible = val
+        @fp[key].visible = !@forceInvisible && val
       end
     end
     self.formatShadow
+  end
+  #-----------------------------------------------------------------------------
+  # force invisibility
+  #-----------------------------------------------------------------------------
+  def forceInvisible=(value)
+    @forceInvisible = value
+    self.visible = true
   end
   #-----------------------------------------------------------------------------
   # gets target center of battler sprite
@@ -346,7 +354,7 @@ class DynamicPokemonSprite
   #-----------------------------------------------------------------------------
   def selected=(val)
     @selected = val
-    @sprite.visible = true if !@hidden
+    @sprite.visible = true if !@hidden && !@forceInvisible
   end
   #-----------------------------------------------------------------------------
   # applies value across all tone channels
@@ -552,7 +560,7 @@ class DynamicPokemonSprite
     @shadow.mirror = @sprite.mirror
     @shadow.angle = @sprite.angle
     # hides shadow if not toggled
-    @shadow.visible = false if !@showshadow || @noshadow
+    @shadow.visible = false if !@showshadow || @noshadow || @forceInvisible
   end
   #-----------------------------------------------------------------------------
   # initialize aura sprite
@@ -658,7 +666,7 @@ class DynamicPokemonSprite
     @frame += 1
     @frame = 0 if @frame > 256
     if @selected == 2 # When targeted or damaged
-      @sprite.visible = ((@frame/self.delta).round%10 < 7) && !@hidden
+      @sprite.visible = ((@frame/self.delta).round%10 < 7) && !@hidden && !@forceInvisible
     end
     self.formatShadow
   end

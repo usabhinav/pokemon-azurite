@@ -42,19 +42,23 @@ ItemHandlers::CanUseInBattle.addIf(proc { |item| GameData::Item.get(item).is_pok
       scene.pbDisplay(_INTL("It's impossible to aim without being focused!")) if showMessages
       next false
     end
-    if battler.semiInvulnerable?
+    if battler.semiInvulnerable? || battler.effects[PBEffects::Commanding] >= 0
       scene.pbDisplay(_INTL("It's no good! It's impossible to aim at a Pokémon that's not in sight!")) if showMessages
+      next false
+    end
+    if battler.effects[PBEffects::CommandedBy] >= 0
+      scene.pbDisplay(_INTL("It's no good! It's impossible to aim unless there is only one Pokémon!")) if showMessages
       next false
     end
     # NOTE: The code below stops you from throwing a Poké Ball if there is more
     #       than one unfainted opposing Pokémon. (Snag Balls can be thrown in
     #       this case, but only in trainer battles, and the trainer will deflect
     #       them if they are trying to catch a non-Shadow Pokémon.)
-    if battle.pbOpposingBattlerCount > 1 && !(GameData::Item.get(item).is_snag_ball? && battle.trainerBattle?)
-      if battle.pbOpposingBattlerCount == 2
+    if battle.pbOpposingBattlerCount(0, true) > 1 && !(GameData::Item.get(item).is_snag_ball? && battle.trainerBattle?)
+      if battle.pbOpposingBattlerCount(0, true) == 2
         scene.pbDisplay(_INTL("It's no good! It's impossible to aim when there are two Pokémon!")) if showMessages
-      elsif showMessages
-        scene.pbDisplay(_INTL("It's no good! It's impossible to aim when there is more than one Pokémon!"))
+      else
+        scene.pbDisplay(_INTL("It's no good! It's impossible to aim when there is more than one Pokémon!")) if showMessages
       end
       next false
     end
@@ -309,7 +313,7 @@ ItemHandlers::CanUseInBattle.add(:MAXMUSHROOMS, proc { |item, pokemon, battler, 
 })
 
 ItemHandlers::CanUseInBattle.add(:DIREHIT, proc { |item, pokemon, battler, move, firstAction, battle, scene, showMessages|
-  if !battler || battler.effects[PBEffects::FocusEnergy] >= 1
+  if !battler || battler.criticalHitRate >= 2
     scene.pbDisplay(_INTL("It won't have any effect.")) if showMessages
     next false
   end
@@ -317,7 +321,7 @@ ItemHandlers::CanUseInBattle.add(:DIREHIT, proc { |item, pokemon, battler, move,
 })
 
 ItemHandlers::CanUseInBattle.add(:DIREHIT2, proc { |item, pokemon, battler, move, firstAction, battle, scene, showMessages|
-  if !battler || battler.effects[PBEffects::FocusEnergy] >= 2
+  if !battler || battler.criticalHitRate >= 2
     scene.pbDisplay(_INTL("It won't have any effect.")) if showMessages
     next false
   end
@@ -325,7 +329,7 @@ ItemHandlers::CanUseInBattle.add(:DIREHIT2, proc { |item, pokemon, battler, move
 })
 
 ItemHandlers::CanUseInBattle.add(:DIREHIT3, proc { |item, pokemon, battler, move, firstAction, battle, scene, showMessages|
-  if !battler || battler.effects[PBEffects::FocusEnergy] >= 3
+  if !battler || battler.criticalHitRate >= 3
     scene.pbDisplay(_INTL("It won't have any effect.")) if showMessages
     next false
   end
@@ -780,19 +784,19 @@ ItemHandlers::BattleUseOnBattler.add(:MAXMUSHROOMS, proc { |item, battler, scene
 })
 
 ItemHandlers::BattleUseOnBattler.add(:DIREHIT, proc { |item, battler, scene|
-  battler.effects[PBEffects::FocusEnergy] = 2
+  battler.setCriticalHitRate(2)
   scene.pbDisplay(_INTL("{1} is getting pumped!", battler.pbThis))
   battler.pokemon.changeHappiness("battleitem")
 })
 
 ItemHandlers::BattleUseOnBattler.add(:DIREHIT2, proc { |item, battler, scene|
-  battler.effects[PBEffects::FocusEnergy] = 2
+  battler.setCriticalHitRate(2)
   scene.pbDisplay(_INTL("{1} is getting pumped!", battler.pbThis))
   battler.pokemon.changeHappiness("battleitem")
 })
 
 ItemHandlers::BattleUseOnBattler.add(:DIREHIT3, proc { |item, battler, scene|
-  battler.effects[PBEffects::FocusEnergy] = 3
+  battler.setCriticalHitRate(3)
   scene.pbDisplay(_INTL("{1} is getting pumped!", battler.pbThis))
   battler.pokemon.changeHappiness("battleitem")
 })

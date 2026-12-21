@@ -60,7 +60,7 @@ class Battle::AI
       # Score modifier can be between -20 and +20
       score += 20 * (1 - (((user.hp.to_f / user.totalhp) * 2).ceil))
     #---------------------------------------------------------------------------
-    when "PowerHigherWithTargetHP"
+    when "PowerHigherWithTargetHP", "PowerHigherWithTargetHP100"
     #---------------------------------------------------------------------------
     when "PowerHigherWithUserHappiness"
     #---------------------------------------------------------------------------
@@ -98,12 +98,21 @@ class Battle::AI
       score += (2 * @battle.pbParty(user.index).count {|pokemon| !pokemon.egg? && pokemon.isSpecies?(:NIDOKING)})
     #---------------------------------------------------------------------------
     when "PowerHigherAndAccuracyHigherInSunlight", "PowerHigherWithSunnyWeather"
-      score += 30 if [:Sun, :HarshSun].include?(user.effectiveWeather)
+      score += 30 if [:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL)
+    #---------------------------------------------------------------------------
+    when "PowerHigherWithTimesHit"
+    #---------------------------------------------------------------------------
+    when "PowerHigherWithFaintedAllies"
+      score += (5 * @battle.pbParty(user.index).count {|pokemon| pokemon.fainted?})
     #---------------------------------------------------------------------------
     when "PowerHigherIfTargetActedElseStartReduceIncomingDamage"
       # No clear indicator to know when to use this move.
     #---------------------------------------------------------------------------
     when "RandomPowerDoublePowerIfTargetUnderground"
+    #---------------------------------------------------------------------------
+    when "DoublePower30PercentChance"
+    #---------------------------------------------------------------------------
+    when "DoublePowerIfTargetStatusProblemBurnTarget"
     #---------------------------------------------------------------------------
     when "DoublePowerIfTargetHPLessThanHalf"
     #---------------------------------------------------------------------------
@@ -114,6 +123,24 @@ class Battle::AI
                      target.statusCount > 1
     #---------------------------------------------------------------------------
     when "DoublePowerIfTargetPoisoned"
+    #---------------------------------------------------------------------------
+    when "DoublePowerIfTargetPoisonedPoisonTarget"
+      if target.pbCanPoison?(user, false)
+        score += 30
+        if skill >= PBTrainerAI.mediumSkill
+          score += 30 if target.hp <= target.totalhp / 4
+          score += 50 if target.hp <= target.totalhp / 8
+          score -= 40 if target.effects[PBEffects::Yawn] > 0
+          score += 30 if user.hasActiveAbility?(:POISONPUPPETEER)
+        end
+        if skill >= PBTrainerAI.highSkill
+          score += 10 if pbRoughStat(target, :DEFENSE, skill) > 100
+          score += 10 if pbRoughStat(target, :SPECIAL_DEFENSE, skill) > 100
+          score -= 40 if target.hasActiveAbility?([:GUTS, :MARVELSCALE, :TOXICBOOST])
+        end
+      elsif skill >= PBTrainerAI.mediumSkill
+        score -= 90 if move.statusMove?
+      end
     #---------------------------------------------------------------------------
     when "DoublePowerIfTargetParalyzedCureTarget"
       score -= 20 if target.status == :PARALYSIS   # Will cure status
@@ -128,6 +155,8 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "DoublePowerIfTargetInSky"
     #---------------------------------------------------------------------------
+    when "IncreasePowerInSun", "IncreasePowerInElectricTerrain"
+    #---------------------------------------------------------------------------
     when "DoublePowerInElectricTerrain"
       score += 40 if @battle.field.terrain == :Electric && target.affectedByTerrain?
     #---------------------------------------------------------------------------
@@ -141,7 +170,6 @@ class Battle::AI
       score += 30 if oppspeed > attspeed
     #---------------------------------------------------------------------------
     when "DoublePowerIfTargetLostHPThisTurn"
-      score += 20 if @battle.pbOpposingBattlerCount(user) > 1
     #---------------------------------------------------------------------------
     when "DoublePowerIfUserStatsLoweredThisTurn"
     #---------------------------------------------------------------------------
@@ -226,18 +254,19 @@ class Battle::AI
       score -= 90 if user.pbOwnSide.effects[PBEffects::LightScreen] > 0
     #---------------------------------------------------------------------------
     when "StartWeakenDamageAgainstUserSideIfHail"
-      if user.pbOwnSide.effects[PBEffects::AuroraVeil] > 0 || user.effectiveWeather != :Hail
+      if user.pbOwnSide.effects[PBEffects::AuroraVeil] > 0 || ![:Hail, :Snowstorm].include?(user.effectiveWeather)
         score -= 90
       else
         score += 40
       end
     #---------------------------------------------------------------------------
-    when "RemoveScreens"
+    when "RemoveScreens", "TypeDependsOnUserTaurosFormRemoveScreens"
       score += 20 if user.pbOpposingSide.effects[PBEffects::AuroraVeil] > 0
       score += 20 if user.pbOpposingSide.effects[PBEffects::Reflect] > 0
       score += 20 if user.pbOpposingSide.effects[PBEffects::LightScreen] > 0
     #---------------------------------------------------------------------------
-    when "ProtectUser", "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack", "ProtectUserChangeUserTypeToIncomingAttackType"
+    when "ProtectUser", "ProtectUserBoostAttackOrSpAtkBasedOnTargetAttack", "ProtectUserChangeUserTypeToIncomingAttackType",
+         "ProtectUserFromDamagingMovesSilkTrap", "ProtectUserFromDamagingMovesBurningBulwark"
       if user.effects[PBEffects::ProtectRate] > 1 ||
          target.effects[PBEffects::HyperBeam] > 0
         score -= 90
@@ -378,6 +407,9 @@ class Battle::AI
       # HP, they would make themselves even closer to being KO'd.
       score -= 40
     #---------------------------------------------------------------------------
+    when "RecoilHalfOfTotalHP"
+      score -= 40
+    #---------------------------------------------------------------------------
     when "Recoil30PercentUnlessHitByContactMoveThenPowerHigherBy50PercentAndNoRecoil"
       score -= 30
     #---------------------------------------------------------------------------
@@ -443,9 +475,11 @@ class Battle::AI
         score -= 60
       end
     #---------------------------------------------------------------------------
-    when "IgnoreTargetDefSpDefEvaStatStages"
+    when "IgnoreTargetDefSpDefEvaStatStages", "IgnoreTargetStatStagesNormalEffectiveAgainstFairy"
     #---------------------------------------------------------------------------
     when "TypeIsUserFirstType"
+    #---------------------------------------------------------------------------
+    when "TypeDependsOnUserOgerponForm"
     #---------------------------------------------------------------------------
     when "TypeDependsOnUserIVs"
     #---------------------------------------------------------------------------
@@ -511,7 +545,7 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "HitTwoTimesTargetThenTargetAlly"
     #---------------------------------------------------------------------------
-    when "HitThreeTimesPowersUpWithEachHit"
+    when "HitThreeTimes", "HitThreeTimesPowersUpWithEachHit"
     #---------------------------------------------------------------------------
     when "HitThreeTimesAlwaysCriticalHit"
       if skill >= PBTrainerAI.highSkill
@@ -519,7 +553,7 @@ class Battle::AI
         score += 50 if targets.modifiedStages[stat] > 1
       end
     #---------------------------------------------------------------------------
-    when "HitTwoToFiveTimes", "HitThreeToFiveTimes"
+    when "HitTwoToFiveTimes", "HitThreeToFiveTimes", "HitTenTimes"
     #---------------------------------------------------------------------------
     when "HitTwoToFiveTimesOrThreeForAshGreninja"
     #---------------------------------------------------------------------------
@@ -577,10 +611,11 @@ class Battle::AI
       end
     #---------------------------------------------------------------------------
     when "TwoTurnAttackFlinchTarget"
-      score += 20 if user.effects[PBEffects::FocusEnergy] > 0
+      score += 20 if user.criticalHitRate > 0
       if skill >= PBTrainerAI.highSkill
         score += 20 if !target.hasActiveAbility?(:INNERFOCUS) &&
-                       target.effects[PBEffects::Substitute] == 0
+                       target.effects[PBEffects::Substitute] == 0 &&
+                       target.affectedByAdditionalEffects?
       end
     #---------------------------------------------------------------------------
     when "TwoTurnAttackRaiseUserSpAtkSpDefSpd2"
@@ -623,7 +658,7 @@ class Battle::AI
         score += 20
       end
     #---------------------------------------------------------------------------
-    when "TwoTurnAttackChargeRaiseUserSpAtk1"
+    when "TwoTurnAttackChargeRaiseUserSpAtk1", "TwoTurnAttackOneTurnInRainChargeRaiseUserSpAtk1"
       aspeed = pbRoughStat(user, :SPEED, skill)
       ospeed = pbRoughStat(target, :SPEED, skill)
       if (aspeed > ospeed && user.hp > user.totalhp / 3) || user.hp > user.totalhp / 2
@@ -694,7 +729,11 @@ class Battle::AI
           score += 30
         when :None
         else
-          score -= 30
+          if user.hasActiveAbility?(:MEGASOL)
+            score += 30
+          else
+            score -= 30
+          end
         end
         score += 50
         score -= user.hp * 100 / user.totalhp
@@ -779,7 +818,7 @@ class Battle::AI
         score += (user.totalhp - user.hp) * 50 / user.totalhp
       end
     #---------------------------------------------------------------------------
-    when "HealUserByHalfOfDamageDone"
+    when "HealUserByHalfOfDamageDone", "HealUserByHalfOfDamageDoneBurnTarget"
       if skill >= PBTrainerAI.highSkill && target.hasActiveAbility?(:LIQUIDOOZE)
         score -= 70
       elsif user.hp <= user.totalhp / 2
@@ -1023,6 +1062,14 @@ class Battle::AI
       score += 50
       score -= user.hp * 100 / user.totalhp
       score += 30 if user.hp <= user.totalhp / 10
+    #---------------------------------------------------------------------------
+    when "RevivePokemonToHalfHP"
+      failed = true
+      @battle.eachInTeamFromBattlerIndex(user.index) do |pkmn, party_index|
+        failed = false if pkmn.fainted? && !pkmn.egg?
+        break if !failed
+      end
+      score -= 90 if failed
     #---------------------------------------------------------------------------
     when "UserTakesTargetItem"
       if skill >= PBTrainerAI.highSkill
@@ -1398,6 +1445,7 @@ class Battle::AI
          "SwitchOutUserStatusMoveAndRaiseReplacementRandomStat2",
          "SwitchOutUserStatusMoveAndRecoverOneThirdOfTotalHP"
       if !@battle.pbCanChooseNonActive?(user.index) ||
+         user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0 ||
          @battle.pbTeamAbleNonActiveCount(user.index) > 1   # Don't switch in ace
         score -= 100
       else
@@ -1422,6 +1470,12 @@ class Battle::AI
         end
       end
     #---------------------------------------------------------------------------
+    when "StartSnowstormWeatherSwitchOutUser"
+      if @battle.field.weather == :Snowstorm && (!@battle.pbCanChooseNonActive?(user.index) ||
+         @battle.pbTeamAbleNonActiveCount(user.index) > 1)   # Don't switch in ace
+        score -= 100
+      end
+    #---------------------------------------------------------------------------
     when "SwitchOutUserDamagingMove"
       if !@battle.pbCanChooseNonActive?(user.index) ||
          @battle.pbTeamAbleNonActiveCount(user.index) > 1   # Don't switch in ace
@@ -1434,7 +1488,8 @@ class Battle::AI
       score += avg / 2
     #---------------------------------------------------------------------------
     when "SwitchOutUserPassOnEffects"
-      if @battle.pbCanChooseNonActive?(user.index)
+      if @battle.pbCanChooseNonActive?(user.index) &&
+         user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
         score -= 40 if user.effects[PBEffects::Confusion] > 0
         total = 0
         GameData::Stat.each_battle { |s| total += user.stages[s.id] }
@@ -1457,7 +1512,7 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "SwitchOutTargetStatusMove"
       if target.effects[PBEffects::Ingrain] ||
-         (skill >= PBTrainerAI.highSkill && target.hasActiveAbility?(:SUCTIONCUPS))
+         (skill >= PBTrainerAI.highSkill && target.hasActiveAbility?([:SUCTIONCUPS, :GUARDDOG]))
         score -= 90
       else
         ch = 0
@@ -1478,7 +1533,7 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "SwitchOutTargetStatusMoveAndSkipNextTurn"
       if target.effects[PBEffects::Ingrain] ||
-         (skill >= PBTrainerAI.highSkill && target.hasActiveAbility?(:SUCTIONCUPS)) ||
+         (skill >= PBTrainerAI.highSkill && target.hasActiveAbility?([:SUCTIONCUPS, :GUARDDOG])) ||
          target.effects[PBEffects::HyperBeam] > 0
         score -= 90
       else
@@ -1500,7 +1555,7 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "SwitchOutTargetDamagingMove"
       if !target.effects[PBEffects::Ingrain] &&
-         !(skill >= PBTrainerAI.highSkill && target.hasActiveAbility?(:SUCTIONCUPS))
+         !(skill >= PBTrainerAI.highSkill && target.hasActiveAbility?([:SUCTIONCUPS, :GUARDDOG]))
         score += 40 if target.pbOwnSide.effects[PBEffects::Spikes] > 0
         score += 40 if target.pbOwnSide.effects[PBEffects::ToxicSpikes] > 0
         score += 40 if target.pbOwnSide.effects[PBEffects::VoltSpikes] > 0
@@ -1513,7 +1568,7 @@ class Battle::AI
     when "SwitchOutUserAndTargetStatusMove"
       # Target-related scores
       if target.effects[PBEffects::Ingrain] ||
-         (skill >= PBTrainerAI.highSkill && target.hasActiveAbility?(:SUCTIONCUPS))
+         (skill >= PBTrainerAI.highSkill && target.hasActiveAbility?([:SUCTIONCUPS, :GUARDDOG]))
         score -= 90
       else
         ch = 0
@@ -1533,6 +1588,7 @@ class Battle::AI
       end
       # User-related scores
       if !@battle.pbCanChooseNonActive?(user.index) ||
+         user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0 ||
          @battle.pbTeamAbleNonActiveCount(user.index) > 1   # Don't switch in ace
         score -= 100
       else
@@ -1576,7 +1632,8 @@ class Battle::AI
       score -= 90 if target.effects[PBEffects::HugCounter] >= 0
       if skill >= PBTrainerAI.highSkill
         score += 30 if !target.hasActiveAbility?(:INNERFOCUS) &&
-                       target.effects[PBEffects::Substitute] == 0
+                       target.effects[PBEffects::Substitute] == 0 &&
+                       target.affectedByAdditionalEffects?
       end
     #---------------------------------------------------------------------------
     when "TrapUserAndTargetInBattle"
@@ -1587,7 +1644,7 @@ class Battle::AI
     when "TrapAllBattlersInBattleForOneTurn"
     #---------------------------------------------------------------------------
     when "TrapAllBattlersInBattleAndRaiseAllBattlersAtkSpAtk1ExceptForFightingTypesThen2"
-      score -= 90 if @battle.allBattlers.any? { |b| b.effects[PBEffects::CageMatch] }
+      score -= 90 if @battle.allBattlers(true).any? { |b| b.effects[PBEffects::CageMatch] }
     #---------------------------------------------------------------------------
     when "PursueSwitchingFoe"
     #---------------------------------------------------------------------------
@@ -1680,6 +1737,9 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "DisableTargetHealingMoves"
       score -= 90 if target.effects[PBEffects::HealBlock] > 0
+    #---------------------------------------------------------------------------
+    when "StartTargetCannotHeal"
+      score -= 90 if target.effects[PBEffects::HealBlock] > 0 || !target.affectedByAdditionalEffects?
     #---------------------------------------------------------------------------
     when "DisableTargetSoundMoves"
       if target.effects[PBEffects::ThroatChop] == 0 && skill >= PBTrainerAI.highSkill

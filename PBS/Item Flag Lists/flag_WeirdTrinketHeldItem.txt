@@ -287,3 +287,9 @@ Loud Plate
 Lumen Plate
 Cosmos Plate
 Shiny Plate
+Ability Shield
+Clear Amulet
+Covert Cloak
+Loaded Dice
+Punching Glove
+Fairy Feather

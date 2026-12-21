@@ -77,7 +77,6 @@ class Battle
   attr_reader   :initialItems
   attr_reader   :recycleItems
   attr_reader   :belch
-  attr_reader   :battleBond
   attr_reader   :corrosiveGas
   attr_reader   :usedInBattle     # Whether each Pokémon was used in battle (for Burmy)
   attr_reader   :powerWithin      # Countdown for each Pokemon with the Power Within ability
@@ -93,6 +92,10 @@ class Battle
   attr_accessor :moldBreaker      # True if Mold Breaker applies
   attr_reader   :struggle         # The Struggle move
   attr_reader   :timeBreakPhase   # True if any of the battlers have stopped time with Time Break
+  attr_reader   :hitsTakenCounts  # For Rage Fist
+  attr_reader   :sideFaintCounts  # Last Respects/Supreme Overlord
+  attr_reader   :abilitiesUsedPerSwitchIn   # Records use of abilities that can only be used once per switch in
+  attr_reader   :abilitiesUsedOnce          # Records use of abilities that can only be used once per battle
 
   def pbRandom(x); return rand(x); end
 
@@ -163,9 +166,12 @@ class Battle
     ]
     @recycleItems      = [Array.new(@party1.length, nil),   Array.new(@party2.length, nil)]
     @belch             = [Array.new(@party1.length, false), Array.new(@party2.length, false)]
-    @battleBond        = [Array.new(@party1.length, false), Array.new(@party2.length, false)]
     @corrosiveGas      = [Array.new(@party1.length, false), Array.new(@party2.length, false)]
     @usedInBattle      = [Array.new(@party1.length, false), Array.new(@party2.length, false)]
+    @hitsTakenCounts   = [Array.new(@party1.length, 0),     Array.new(@party2.length, 0)]
+    @sideFaintCounts   = [0, 0]
+    @abilitiesUsedPerSwitchIn = [Array.new(@party1.length) { |i| [] }, Array.new(@party2.length) { |i| [] }]
+    @abilitiesUsedOnce        = [Array.new(@party1.length) { |i| [] }, Array.new(@party2.length) { |i| [] }]
     @powerWithin       = [Array.new(@party1.length, -1), Array.new(@party2.length, -1)]
     @successStates     = []
     @lastMoveUsed      = nil
@@ -350,7 +356,7 @@ class Battle
 
   def pbAbleNonActiveCount(idxBattler = 0)
     party = pbParty(idxBattler)
-    inBattleIndices = allSameSideBattlers(idxBattler).map { |b| b.pokemonIndex }
+    inBattleIndices = allSameSideBattlers(idxBattler, true).map { |b| b.pokemonIndex }
     count = 0
     party.each_with_index do |pkmn, idxParty|
       next if !pkmn || !pkmn.able?
@@ -365,7 +371,7 @@ class Battle
   end
 
   def pbTeamAbleNonActiveCount(idxBattler = 0)
-    inBattleIndices = allSameSideBattlers(idxBattler).map { |b| b.pokemonIndex }
+    inBattleIndices = allSameSideBattlers(idxBattler, true).map { |b| b.pokemonIndex }
     count = 0
     eachInTeamFromBattlerIndex(idxBattler) do |pkmn, i|
       next if !pkmn || !pkmn.able?
@@ -419,7 +425,7 @@ class Battle
     party = []
     # Stores information if each party Pokemon is on the field or not
     ally_indices = Array.new(Settings::MAX_PARTY_SIZE, -1)
-    battler.eachAlly do |b|
+    battler.eachAlly(true) do |b|
       next if pbGetOwnerIndexFromBattlerIndex(b.index) != pbGetOwnerIndexFromBattlerIndex(idxBattler)
       ally_indices[b.pokemonIndex] = b.index # Stores value >= 0 at same index as party index
       battlers.push(b)
@@ -544,61 +550,60 @@ class Battle
   # Iterate through battlers
   #=============================================================================
   # Unused
-  def eachBattler
-    @battlers.each { |b| yield b if b && !b.fainted? }
+  def eachBattler(with_commanders = false)
+    allBattlers(with_commanders).each { |b| yield b }
   end
 
-  def allBattlers
-    return @battlers.select { |b| b && !b.fainted? }
+  def allBattlers(with_commanders = false)
+    return @battlers.select { |b| b && !b.fainted? && (with_commanders || b.effects[PBEffects::Commanding] < 0) }
+  end
+
+  def eachSameSideBattler(idxBattler = 0, with_commanders = false)
+    allSameSideBattlers(idxBattler, with_commanders).each { |b| yield b }
+  end
+
+  def allSameSideBattlers(idxBattler = 0, with_commanders = false)
+    idxBattler = idxBattler.index if idxBattler.respond_to?("index")
+    return @battlers.select { |b| b && !b.fainted? && !b.opposes?(idxBattler) &&
+                                  (with_commanders || b.effects[PBEffects::Commanding] < 0) }
   end
 
   # Unused
-  def eachSameSideBattler(idxBattler = 0)
+  def eachOtherSideBattler(idxBattler = 0, with_commanders = false)
+    allOtherSideBattlers(idxBattler, with_commanders).each { |b| yield b }
+  end
+
+  def allOtherSideBattlers(idxBattler = 0, with_commanders = false)
     idxBattler = idxBattler.index if idxBattler.respond_to?("index")
-    @battlers.each { |b| yield b if b && !b.fainted? && !b.opposes?(idxBattler) }
+    return @battlers.select { |b| b && !b.fainted? && b.opposes?(idxBattler) &&
+                                  (with_commanders || b.effects[PBEffects::Commanding] < 0) }
   end
 
-  def allSameSideBattlers(idxBattler = 0)
-    idxBattler = idxBattler.index if idxBattler.respond_to?("index")
-    return @battlers.select { |b| b && !b.fainted? && !b.opposes?(idxBattler) }
+  def pbSideBattlerCount(idxBattler = 0, with_commanders = false)
+    return allSameSideBattlers(idxBattler, with_commanders).length
   end
 
-  # Unused
-  def eachOtherSideBattler(idxBattler = 0)
-    idxBattler = idxBattler.index if idxBattler.respond_to?("index")
-    @battlers.each { |b| yield b if b && !b.fainted? && b.opposes?(idxBattler) }
-  end
-
-  def allOtherSideBattlers(idxBattler = 0)
-    idxBattler = idxBattler.index if idxBattler.respond_to?("index")
-    return @battlers.select { |b| b && !b.fainted? && b.opposes?(idxBattler) }
-  end
-
-  def pbSideBattlerCount(idxBattler = 0)
-    return allSameSideBattlers(idxBattler).length
-  end
-
-  def pbOpposingBattlerCount(idxBattler = 0)
-    return allOtherSideBattlers(idxBattler).length
+  def pbOpposingBattlerCount(idxBattler = 0, with_commanders = false)
+    return allOtherSideBattlers(idxBattler, with_commanders).length
   end
 
   # This method only counts the player's Pokémon, not a partner trainer's.
   def pbPlayerBattlerCount
-    return allSameSideBattlers.select { |b| b.pbOwnedByPlayer? }.length
+    return allSameSideBattlers(0, true).select { |b| b.pbOwnedByPlayer? }.length
   end
 
   def pbCheckGlobalBizarreBand
-    allBattlers.each { |b| return b if b.hasActiveItem?(:BIZARREBAND) && b.pbHasType?(:MYSTIC)}
+    allBattlers(true).each { |b| return b if b.hasActiveItem?(:BIZARREBAND) && b.pbHasType?(:MYSTIC)}
     return nil
   end
 
   def pbCheckGlobalCosmoCube
-    allBattlers.each { |b| return b if b.hasActiveItem?(:COSMOCUBE) && b.pbHasType?(:COSMIC)}
+    allBattlers(true).each { |b| return b if b.hasActiveItem?(:COSMOCUBE) && b.pbHasType?(:COSMIC)}
     return nil
   end
 
   def pbCheckAllyItem(item, idxBattler = 0, includeSelf = true)
-    allSameSideBattlers(idxBattler).each do |b|
+    allSameSideBattlers(idxBattler, true).each do |b|
       next if !includeSelf && b.index == idxBattler
       return b if b.hasActiveItem?(item)
     end
@@ -606,15 +611,17 @@ class Battle
   end
 
   def pbCheckAllyCosmoCube(idxBattler = 0, includeSelf = true)
-    allSameSideBattlers(idxBattler).each do |b|
+    allSameSideBattlers(idxBattler, true).each do |b|
       next if !includeSelf && b.index == idxBattler
       return b if b.hasActiveItem?(:COSMOCUBE) && b.pbHasType?(:COSMIC)
     end
     return nil
   end
 
-  def pbCheckGlobalAbility(abil)
-    allBattlers.each { |b| return b if b.hasActiveAbility?(abil) }
+  def pbCheckGlobalAbility(abil, check_mold_breaker = false)
+    allBattlers.each do |b|
+      return b if b.hasActiveAbility?(abil) && (!check_mold_breaker || !b.beingMoldBroken?)
+    end
     return nil
   end
 
@@ -754,6 +761,8 @@ class Battle
     #       can't change sides.
     effectsToSwap = [PBEffects::Attract,
                      PBEffects::BideTarget,
+                     PBEffects::CommandedBy,
+                     PBEffects::Commanding,
                      PBEffects::CounterTarget,
                      PBEffects::DoomedSerenadeUser,
                      PBEffects::JawLock,
@@ -763,8 +772,9 @@ class Battle
                      PBEffects::MirrorCoatTarget,
                      PBEffects::Octolock,
                      PBEffects::SkyDrop,
+                     PBEffects::SyrupBombUser,
                      PBEffects::TrappingUser]
-    allBattlers.each do |b|
+    allBattlers(true).each do |b|
       effectsToSwap.each do |i|
         next if b.effects[i] != idxA && b.effects[i] != idxB
         b.effects[i] = (b.effects[i] == idxA) ? idxB : idxA
@@ -779,7 +789,7 @@ class Battle
   # Returns the battler representing the Pokémon at index idxParty in its party,
   # on the same side as a battler with battler index of idxBattlerOther.
   def pbFindBattler(idxParty, idxBattlerOther = 0)
-    allSameSideBattlers(idxBattlerOther).each { |b| return b if b.pokemonIndex == idxParty }
+    allSameSideBattlers(idxBattlerOther, true).each { |b| return b if b.pokemonIndex == idxParty }
     return nil
   end
 
@@ -822,6 +832,23 @@ class Battle
     end
   end
 
+  def clearStagesChangeRecords
+    allBattlers(true).each { |b| b.clearStagesChangeRecord }
+  end
+
+  # For Opportunist/Mirror Herb to copy stat raises.
+  def checkStatChangeResponses
+    allBattlers(true).each do |b|
+      if b.abilityActive?
+        Battle::AbilityEffects.triggerCopyStatChanges(b.ability, b, self)
+      end
+      if b.itemActive?
+        Battle::ItemEffects.triggerCopyStatChanges(b.item, b, self)
+      end
+    end
+    clearStagesChangeRecords
+  end
+
   def nextPickupUse
     @nextPickupUse += 1
     return @nextPickupUse
@@ -842,10 +869,23 @@ class Battle
     return @field.weather
   end
 
+  def pbCanStartWeather?(new_weather, ignore_primal = false)
+    return false if @field.weather == new_weather
+    primal_weathers = [:HarshSun, :HeavyRain, :StrongWinds]
+    if !ignore_primal && primal_weathers.include?(@field.weather)
+      return new_weather == :None || primal_weathers.include?(new_weather)
+    end
+    return false if Settings::DEFAULT_WEATHER_AND_TERRAIN_CANNOT_BE_REPLACED &&
+                    ![:None, new_weather].include?(@field.defaultWeather) &&
+                    !primal_weathers.include?(new_weather)
+    return true
+  end
+
   # Used for causing weather by a move or by an ability.
-  def pbStartWeather(user, newWeather, fixedDuration = false, showAnim = true)
-    return if @field.weather == newWeather
-    @field.weather = newWeather
+  def pbStartWeather(user, new_weather, fixedDuration = false, showAnim = true, message = nil)
+    return if !pbCanStartWeather?(new_weather)
+    old_weather = @field.weather
+    @field.weather = new_weather
     duration = (fixedDuration) ? 5 : -1
     if duration > 0 && user && user.itemActive?
       duration = Battle::ItemEffects.triggerWeatherExtender(user.item, @field.weather,
@@ -855,26 +895,58 @@ class Battle
     weather_data = GameData::BattleWeather.try_get(@field.weather)
     pbCommonAnimation(weather_data.animation) if showAnim && weather_data
     pbHideAbilitySplash(user) if user
-    case @field.weather
-    when :Sun         then pbDisplay(_INTL("The sunlight turned harsh!"))
-    when :Rain        then pbDisplay(_INTL("It started to rain!"))
-    when :Sandstorm   then pbDisplay(_INTL("A sandstorm brewed!"))
-    when :Hail        then pbDisplay(_INTL("It started to hail!"))
-    when :HarshSun    then pbDisplay(_INTL("The sunlight turned extremely harsh!"))
-    when :HeavyRain   then pbDisplay(_INTL("A heavy rain began to fall!"))
-    when :StrongWinds then pbDisplay(_INTL("Mysterious strong winds are protecting Flying-type Pokémon!"))
-    when :ShadowSky   then pbDisplay(_INTL("A shadow sky appeared!"))
-    when :Thunderstorm then pbDisplay(_INTL("Thunder clouds started to roll in!"))
-    when :Windstorm   then pbDisplay(_INTL("A mysterious windstorm is protecting Flying-type Pokémon!"))
-    when :Firestorm   then pbDisplay(_INTL("Fire started to rain down from the sky!"))
+    if message
+      pbDisplay(message)
+    else
+      case @field.weather
+      when :Sun         then pbDisplay(_INTL("The sunlight turned harsh!"))
+      when :Rain        then pbDisplay(_INTL("It started to rain!"))
+      when :Sandstorm   then pbDisplay(_INTL("A sandstorm brewed!"))
+      when :Hail        then pbDisplay(_INTL("It started to hail!"))
+      when :Snowstorm   then pbDisplay(_INTL("It started to snow!"))
+      when :HarshSun    then pbDisplay(_INTL("The sunlight turned extremely harsh!"))
+      when :HeavyRain   then pbDisplay(_INTL("A heavy rain began to fall!"))
+      when :StrongWinds then pbDisplay(_INTL("Mysterious strong winds are protecting Flying-type Pokémon!"))
+      when :ShadowSky   then pbDisplay(_INTL("A shadow sky appeared!"))
+      when :Thunderstorm then pbDisplay(_INTL("Thunder clouds started to roll in!"))
+      when :Windstorm   then pbDisplay(_INTL("A mysterious windstorm is protecting Flying-type Pokémon!"))
+      when :Firestorm   then pbDisplay(_INTL("Fire started to rain down from the sky!"))
+      end
     end
     # Check for end of primordial weather, and weather-triggered form changes
-    allBattlers.each { |b| b.pbCheckFormOnWeatherChange }
+    allBattlers(true).each { |b| b.pbCheckFormOnWeatherChange }
+    allBattlers(true).each { |b| b.pbAbilityOnWeatherChange(old_weather) }
+    allBattlers(true).each { |b| b.pbItemOnWeatherChange(old_weather) }
     pbEndPrimordialWeather
   end
 
+  # This doesn't reinstate the default weather. It just handles what happens
+  # when a weather ends.
+  def pbEndWeather
+    old_weather = @field.weather
+    case @field.weather
+    when :Sun         then pbDisplay(_INTL("The sunlight faded."))
+    when :Rain        then pbDisplay(_INTL("The rain stopped."))
+    when :Sandstorm   then pbDisplay(_INTL("The sandstorm subsided."))
+    when :Hail        then pbDisplay(_INTL("The hail stopped."))
+    when :Snowstorm   then pbDisplay(_INTL("The snow stopped."))
+    when :HarshSun    then pbDisplay(_INTL("The harsh sunlight faded."))
+    when :HeavyRain   then pbDisplay(_INTL("The heavy rain has lifted."))
+    when :StrongWinds then pbDisplay(_INTL("The mysterious air current has dissipated."))
+    when :ShadowSky   then pbDisplay(_INTL("The shadow sky faded."))
+    when :Thunderstorm then pbDisplay(_INTL("The thunderstorm subsided."))	
+    when :Windstorm   then pbDisplay(_INTL("The windstorm subsided."))
+    when :Firestorm   then pbDisplay(_INTL("The firestorm subsided."))
+    end
+    @field.weather = :None
+    # Check for form changes/abilities/items caused by the weather changing
+    allBattlers(true).each { |b| b.pbCheckFormOnWeatherChange }
+    allBattlers(true).each { |b| b.pbAbilityOnWeatherChange(old_weather) }
+    allBattlers(true).each { |b| b.pbItemOnWeatherChange(old_weather) }
+  end
+
   def pbEndPrimordialWeather
-    oldWeather = @field.weather
+    old_weather = @field.weather
     # End Primordial Sea, Desolate Land, Delta Stream
     case @field.weather
     when :HarshSun
@@ -893,71 +965,118 @@ class Battle
         pbDisplay("The mysterious air current has dissipated!")
       end
     end
-    if @field.weather != oldWeather
+    if @field.weather != old_weather
       # Check for form changes caused by the weather changing
-      allBattlers.each { |b| b.pbCheckFormOnWeatherChange }
+      allBattlers(true).each { |b| b.pbCheckFormOnWeatherChange }
+      allBattlers(true).each { |b| b.pbAbilityOnWeatherChange(old_weather) }
+      allBattlers(true).each { |b| b.pbItemOnWeatherChange(old_weather) }
       # Start up the default weather
       pbStartWeather(nil, @field.defaultWeather) if @field.defaultWeather != :None
     end
   end
 
-  def pbStartWeatherAbility(new_weather, battler, ignore_primal = false)
-    return if !ignore_primal && [:HarshSun, :HeavyRain, :StrongWinds].include?(@field.weather)
-    return if @field.weather == new_weather
+  def pbStartWeatherAbility(new_weather, battler, ignore_primal = false, message = nil)
+    return if !pbCanStartWeather?(new_weather, ignore_primal)
     pbShowAbilitySplash(battler)
     if !Scene::USE_ABILITY_SPLASH
-      pbDisplay(_INTL("{1}'s {2} activated!", battler.pbThis, battler.abilityName))
+      pbDisplay(_INTL("{1} {2} activated!", battler.pbOfThis, battler.abilityName))
     end
     fixed_duration = false
     fixed_duration = true if Settings::FIXED_DURATION_WEATHER_FROM_ABILITY &&
                              ![:HarshSun, :HeavyRain, :StrongWinds].include?(new_weather)
-    pbStartWeather(battler, new_weather, fixed_duration)
+    pbStartWeather(battler, new_weather, fixed_duration, true, message)
     # NOTE: The ability splash is hidden again in def pbStartWeather.
   end
 
   #=============================================================================
   # Terrain
   #=============================================================================
+
   def defaultTerrain=(value)
     @field.defaultTerrain  = value
     @field.terrain         = value
     @field.terrainDuration = -1
   end
 
-  def pbStartTerrain(user, newTerrain, fixedDuration = true)
-    return if @field.terrain == newTerrain
-    @field.terrain = newTerrain
+  def pbCanStartTerrain?(new_terrain)
+    return false if @field.terrain == new_terrain
+    return false if Settings::DEFAULT_WEATHER_AND_TERRAIN_CANNOT_BE_REPLACED &&
+                    ![:None, new_terrain].include?(@field.defaultTerrain)
+    return true
+  end
+
+  def pbStartTerrain(user, new_terrain, fixedDuration = true, message = nil)
+    return if !pbCanStartTerrain?(new_terrain)
+    old_terrain = @field.terrain
+    @field.terrain = new_terrain
     duration = (fixedDuration) ? 5 : -1
     if duration > 0 && user && user.itemActive?
-      duration = Battle::ItemEffects.triggerTerrainExtender(user.item, newTerrain,
+      duration = Battle::ItemEffects.triggerTerrainExtender(user.item, new_terrain,
                                                             duration, user, self)
     end
     @field.terrainDuration = duration
     terrain_data = GameData::BattleTerrain.try_get(@field.terrain)
     pbCommonAnimation(terrain_data.animation) if terrain_data
     pbHideAbilitySplash(user) if user
-    case @field.terrain
-    when :Electric
-      pbDisplay(_INTL("An electric current runs across the battlefield!"))
-    when :Grassy
-      pbDisplay(_INTL("Grass grew to cover the battlefield!"))
-    when :Misty
-      pbDisplay(_INTL("Mist swirled about the battlefield!"))
-    when :Psychic
-      pbDisplay(_INTL("The battlefield got weird!"))
-    when :Lava
-      pbDisplay(_INTL("Lava appeared on the battlefield!"))
-    when :Crystal
-      pbDisplay(_INTL("The battlefield crystallized!"))
-    when :Icy
-      pbDisplay(_INTL("The ground turned to ice!"))
-      allBattlers.each { |b| b.pbRaiseStatStage(:SPEED, 1, nil) if b.pbHasType?(:ICE) && b.pbCanRaiseStatStage?(:SPEED) }
-    when :Sticky
-      pbDisplay(_INTL("The battlefield got gross and sticky!"))
+    if message
+      pbDisplay(message)
+    else
+      case @field.terrain
+      when :Electric
+        pbDisplay(_INTL("An electric current runs across the battlefield!"))
+      when :Grassy
+        pbDisplay(_INTL("Grass grew to cover the battlefield!"))
+      when :Misty
+        pbDisplay(_INTL("Mist swirled about the battlefield!"))
+      when :Psychic
+        pbDisplay(_INTL("The battlefield got weird!"))
+      when :Lava
+        pbDisplay(_INTL("Lava appeared on the battlefield!"))
+      when :Crystal
+        pbDisplay(_INTL("The battlefield crystallized!"))
+      when :Icy
+        pbDisplay(_INTL("The ground turned to ice!"))
+        allBattlers(true).each { |b| b.pbRaiseStatStage(:SPEED, 1, nil) if b.pbHasType?(:ICE) && b.pbCanRaiseStatStage?(:SPEED) }
+      when :Sticky
+        pbDisplay(_INTL("The battlefield got gross and sticky!"))
+      end
     end
     # Check for abilities/items that trigger upon the terrain changing
-    allBattlers.each { |b| b.pbAbilityOnTerrainChange }
-    allBattlers.each { |b| b.pbItemTerrainStatBoostCheck }
+    allBattlers(true).each { |b| b.pbCheckFormOnTerrainChange }
+    allBattlers(true).each { |b| b.pbAbilityOnTerrainChange(old_terrain) }
+    allBattlers(true).each { |b| b.pbItemOnTerrainChange(old_terrain) }
+  end
+
+  # This doesn't reinstate the default terrain. Itj ust handles what happens
+  # when a terrain ends.
+  def pbEndTerrain
+    old_terrain = @field.terrain
+    case @field.terrain
+    when :Electric then pbDisplay(_INTL("The electricity disappeared from the battlefield."))
+    when :Grassy   then pbDisplay(_INTL("The grass disappeared from the battlefield."))
+    when :Misty    then pbDisplay(_INTL("The mist disappeared from the battlefield."))
+    when :Psychic  then pbDisplay(_INTL("The weirdness disappeared from the battlefield."))
+    when :Lava     then pbDisplay(_INTL("The lava disappeared from the battlefield!"))
+    when :Crystal  then pbDisplay(_INTL("The crystals disappeared from the battlefield!"))
+    when :Icy      then pbDisplay(_INTL("The ice on the ground melted!"))
+    when :Sticky   then pbDisplay(_INTL("The gunk on the battlefield has been wiped away!"))
+    end
+    @field.terrain = :None
+    # Check for form changes/abilities/items caused by the terrain changing
+    allBattlers(true).each { |b| b.pbCheckFormOnTerrainChange }
+    allBattlers(true).each { |b| b.pbAbilityOnTerrainChange(old_terrain) }
+    allBattlers(true).each { |b| b.pbItemOnTerrainChange(old_terrain) }
+  end
+
+  def pbStartTerrainAbility(new_terrain, battler, message = nil)
+    return if !pbCanStartTerrain?(new_terrain)
+    pbShowAbilitySplash(battler)
+    if !Scene::USE_ABILITY_SPLASH
+      pbDisplay(_INTL("{1} {2} activated!", battler.pbOfThis, battler.abilityName))
+    end
+    fixed_duration = true
+    pbStartTerrain(battler, new_terrain, fixed_duration, message)
+    # NOTE: The ability splash is hidden again in def pbStartTerrain.
   end
 
   #=============================================================================

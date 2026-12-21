@@ -27,6 +27,9 @@ class Battle::AI
     when "FailsIfUserNotConsumedBerry"
       score -= 90 if !user.belched?
     #---------------------------------------------------------------------------
+    when "CannotUseConsecutively"
+      score -= 90 if user.effects[PBEffects::GigatonHammer]
+    #---------------------------------------------------------------------------
     when "FailsIfTargetHasNoItem"
       if skill >= PBTrainerAI.mediumSkill
         if !target.item || !target.itemActive?
@@ -49,7 +52,7 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "FailsIfTargetActed"
     #---------------------------------------------------------------------------
-    when "CrashDamageIfFailsUnusableInGravity", "CrashDamageWithSpeedIfFails", "ConfuseUserIfFails"
+    when "CrashDamageIfFails", "CrashDamageIfFailsUnusableInGravity", "CrashDamageWithSpeedIfFails", "ConfuseUserIfFails"
       score += 10 * (user.modifiedStages[:ACCURACY] - target.modifiedStages[:EVASION])
     #---------------------------------------------------------------------------
     when "RaiseUserAccuracy1IfFails"
@@ -117,6 +120,14 @@ class Battle::AI
         score -= 90 unless move.damagingMove?
       end
     #---------------------------------------------------------------------------
+    when "StartSnowstormWeather"
+      if @battle.pbCheckGlobalAbility(:AIRLOCK) ||
+         @battle.pbCheckGlobalAbility(:CLOUDNINE)
+        score -= 90 unless move.damagingMove?
+      elsif @battle.field.weather == :Snowstorm
+        score -= 90 unless move.damagingMove?
+      end
+    #---------------------------------------------------------------------------
     when "StartElectricTerrain"
     #---------------------------------------------------------------------------
     when "StartGrassyTerrain"
@@ -135,22 +146,26 @@ class Battle::AI
       score -= 90 if @battle.field.terrain == :Sticky
     #---------------------------------------------------------------------------
     when "RemoveTerrain"
+    #---------------------------------------------------------------------------
+    when "RemoveTerrainFailsIfNoTerrain"
       score -= 100 if @battle.field.terrain == :None
     #---------------------------------------------------------------------------
     when "AddSpikesToFoeSide"
-      if user.pbOpposingSide.effects[PBEffects::Spikes] >= 3
-        score -= 90
-      elsif user.allOpposing.none? { |b| @battle.pbCanChooseNonActive?(b.index) }
-        score -= 90   # Opponent can't switch in any Pokemon
-      else
-        score += 10 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
-        score += [40, 26, 13][user.pbOpposingSide.effects[PBEffects::Spikes]]
+      if !move.damagingMove?
+        if user.pbOpposingSide.effects[PBEffects::Spikes] >= 3
+          score -= 90
+        elsif user.allOpposing(true).none? { |b| @battle.pbCanChooseNonActive?(b.index) }
+          score -= 90   # Opponent can't switch in any Pokemon
+        else
+          score += 10 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
+          score += [40, 26, 13][user.pbOpposingSide.effects[PBEffects::Spikes]]
+        end
       end
     #---------------------------------------------------------------------------
     when "AddToxicSpikesToFoeSide"
       if user.pbOpposingSide.effects[PBEffects::ToxicSpikes] >= 2
         score -= 90
-      elsif user.allOpposing.none? { |b| @battle.pbCanChooseNonActive?(b.index) }
+      elsif user.allOpposing(true).none? { |b| @battle.pbCanChooseNonActive?(b.index) }
         score -= 90  # Opponent can't switch in any Pokemon
       else
         score += 8 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
@@ -158,12 +173,14 @@ class Battle::AI
       end
     #---------------------------------------------------------------------------
     when "AddStealthRocksToFoeSide"
-      if user.pbOpposingSide.effects[PBEffects::StealthRock]
-        score -= 90
-      elsif user.allOpposing.none? { |b| @battle.pbCanChooseNonActive?(b.index) }
-        score -= 90   # Opponent can't switch in any Pokemon
-      else
-        score += 10 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
+      if !move.damagingMove?
+        if user.pbOpposingSide.effects[PBEffects::StealthRock]
+          score -= 90
+        elsif user.allOpposing(true).none? { |b| @battle.pbCanChooseNonActive?(b.index) }
+          score -= 90   # Opponent can't switch in any Pokemon
+        else
+          score += 10 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
+        end
       end
     #---------------------------------------------------------------------------
     when "AddStickyWebToFoeSide"
@@ -175,7 +192,7 @@ class Battle::AI
     when "AddVoltSpikesToFoeSide"
       if user.pbOpposingSide.effects[PBEffects::VoltSpikes] >= 2
         score -= 90
-      elsif user.allOpposing.none? { |b| @battle.pbCanChooseNonActive?(b.index) }
+      elsif user.allOpposing(true).none? { |b| @battle.pbCanChooseNonActive?(b.index) }
         score -= 90  # Opponent can't switch in any Pokemon
       else
         score += 8 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
@@ -185,7 +202,7 @@ class Battle::AI
   when "AddChargedSpikesToFoeSide"
     if user.pbOpposingSide.effects[PBEffects::ChargedSpikes]
       score -= 90
-    elsif user.allOpposing.none? { |b| @battle.pbCanChooseNonActive?(b.index) }
+    elsif user.allOpposing(true).none? { |b| @battle.pbCanChooseNonActive?(b.index) }
       score -= 90   # Opponent can't switch in any Pokemon
     else
       score += 10 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
@@ -194,7 +211,7 @@ class Battle::AI
     when "AddBubbleTrapToFoeSide"
       if user.pbOpposingSide.effects[PBEffects::BubbleTrap] >= 3
         score -= 90
-      elsif user.allOpposing.none? { |b| @battle.pbCanChooseNonActive?(b.index) }
+      elsif user.allOpposing(true).none? { |b| @battle.pbCanChooseNonActive?(b.index) }
         score -= 90  # Opponent can't switch in any Pokemon
       else
         score += 8 * @battle.pbAbleNonActiveCount(user.idxOpposingSide)
@@ -224,6 +241,32 @@ class Battle::AI
         score -= 90
       elsif user.hp <= user.totalhp / 4
         score -= 90
+      end
+    #---------------------------------------------------------------------------
+    when "UserMakeSubstituteSwitchOutUser"
+      substitute_failed = user.effects[PBEffects::Substitute] > 0 || user.hp <= user.totalhp / 4
+      switch_failed = (!@battle.pbCanChooseNonActive?(user.index) ||
+                      user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0 ||
+                      @battle.pbTeamAbleNonActiveCount(user.index) > 1)   # Don't switch in ace
+      if substitute_failed && switch_failed
+        score -= 100
+      elsif !switch_failed
+        score += 40 if user.effects[PBEffects::Confusion] > 0
+        total = 0
+        GameData::Stat.each_battle { |s| total += user.stages[s.id] }
+        if total <= 0 || user.turnCount == 0
+          score += 60
+        else
+          score -= total * 10
+          # special case: user has no damaging moves
+          hasDamagingMove = false
+          user.eachMove do |m|
+            next if !m.damagingMove?
+            hasDamagingMove = true
+            break
+          end
+          score += 75 if !hasDamagingMove
+        end
       end
     #---------------------------------------------------------------------------
     when "RemoveUserBindingAndEntryHazards"
@@ -406,6 +449,106 @@ class Battle::AI
             score += 40
           elsif skill >= PBTrainerAI.highSkill
             score -= 90
+          end
+        end
+      end
+    #---------------------------------------------------------------------------
+    when "RaiseUserAtkSpAtkSpeed2LoseHalfOfTotalHP"
+      if (user.statStageAtMax?(:ATTACK) &&
+         user.statStageAtMax?(:SPECIAL_ATTACK) &&
+         user.statStageAtMax?(:SPEED)) ||
+         user.hp <= user.totalhp / 2
+        score -= 90
+      else
+        score -= user.stages[:ATTACK] * 20
+        score -= user.stages[:SPECIAL_ATTACK] * 20
+        score -= user.stages[:SPEED] * 20
+        if skill >= PBTrainerAI.mediumSkill
+          hasAnyAttack = false
+          user.eachMove do |m|
+            next if m.statusMove?
+            hasAnyAttack = true
+            break
+          end
+          if hasAnyAttack
+            score += 20
+          elsif skill >= PBTrainerAI.highSkill
+            score -= 90
+          end
+        end
+        if skill >= PBTrainerAI.highSkill
+          aspeed = pbRoughStat(user, :SPEED, skill)
+          ospeed = pbRoughStat(target, :SPEED, skill)
+          score += 20 if aspeed < ospeed && aspeed * 2 > ospeed
+        end
+      end
+    #---------------------------------------------------------------------------
+    when "RaiseUserAtkSpd1RemoveEntryHazardsAndSubstitutes"
+      score += 40 if user.turnCount == 0   # Dragon Dance tends to be popular
+      stat_up_failed = user.statStageAtMax?(:ATTACK) && user.statStageAtMax?(:SPEED)
+      remove_hazard_failed = user.pbOwnSide.effects[PBEffects::Spikes] == 0 &&
+                             user.pbOwnSide.effects[PBEffects::ToxicSpikes] == 0 &&
+                             user.pbOwnSide.effects[PBEffects::VoltSpikes] == 0 &&
+                             !user.pbOwnSide.effects[PBEffects::ChargedSpikes] &&
+                             user.pbOwnSide.effects[PBEffects::BubbleTrap] == 0 &&
+                             !user.pbOwnSide.effects[PBEffects::StealthRock] &&
+                             user.pbOwnSide.effects[PBEffects::AsteroidBelt] == 0 &&
+                             !user.pbOwnSide.effects[PBEffects::StickyWeb] &&
+                             user.pbOpposingSide.effects[PBEffects::Spikes] == 0 &&
+                             user.pbOpposingSide.effects[PBEffects::ToxicSpikes] == 0 &&
+                             user.pbOpposingSide.effects[PBEffects::VoltSpikes] == 0 &&
+                             !user.pbOpposingSide.effects[PBEffects::ChargedSpikes] &&
+                             user.pbOpposingSide.effects[PBEffects::BubbleTrap] == 0 &&
+                             !user.pbOpposingSide.effects[PBEffects::StealthRock] &&
+                             user.pbOpposingSide.effects[PBEffects::AsteroidBelt] == 0 &&
+                             !user.pbOpposingSide.effects[PBEffects::StickyWeb]
+      remove_substitute_failed = @battle.allBattlers.all? { |b| b.effects[PBEffects::Substitute] == 0 }
+      if move.statusMove? && stat_up_failed && remove_hazard_failed && remove_substitute_failed
+        score -= 90
+      else
+        if !stat_up_failed
+          score -= user.stages[:ATTACK] * 10
+          score -= user.stages[:SPEED] * 10
+          if skill >= PBTrainerAI.mediumSkill
+            hasPhysicalAttack = false
+            user.eachMove do |m|
+              next if !m.physicalMove?(m.type)
+              hasPhysicalAttack = true
+              break
+            end
+            if hasPhysicalAttack
+              score += 20
+            elsif skill >= PBTrainerAI.highSkill
+              score -= 90
+            end
+          end
+          if skill >= PBTrainerAI.highSkill
+            aspeed = pbRoughStat(user, :SPEED, skill)
+            ospeed = pbRoughStat(target, :SPEED, skill)
+            score += 20 if aspeed < ospeed && aspeed * 2 > ospeed
+          end
+        end
+        if !remove_hazard_failed
+          # Entry hazards
+          if @battle.pbAbleNonActiveCount(user.idxOwnSide) > 0
+            score += 80 if user.pbOwnSide.effects[PBEffects::Spikes] > 0
+            score += 80 if user.pbOwnSide.effects[PBEffects::ToxicSpikes] > 0
+            score += 80 if user.pbOwnSide.effects[PBEffects::VoltSpikes] > 0
+            score += 80 if user.pbOwnSide.effects[PBEffects::ChargedSpikes]
+            score += 80 if user.pbOwnSide.effects[PBEffects::BubbleTrap] > 0
+            score += 80 if user.pbOwnSide.effects[PBEffects::StealthRock]
+            score += 80 if user.pbOwnSide.effects[PBEffects::AsteroidBelt] > 0
+            score += 80 if user.pbOwnSide.effects[PBEffects::StickyWeb]
+          end
+          if @battle.pbAbleNonActiveCount(user.idxOpposingSide) > 0
+            score -= 80 if user.pbOpposingSide.effects[PBEffects::Spikes] > 0
+            score -= 80 if user.pbOpposingSide.effects[PBEffects::ToxicSpikes] > 0
+            score -= 80 if user.pbOpposingSide.effects[PBEffects::VoltSpikes] > 0
+            score -= 80 if user.pbOpposingSide.effects[PBEffects::ChargedSpikes]
+            score -= 80 if user.pbOpposingSide.effects[PBEffects::BubbleTrap] > 0
+            score -= 80 if user.pbOpposingSide.effects[PBEffects::StealthRock]
+            score -= 80 if user.pbOpposingSide.effects[PBEffects::AsteroidBelt] > 0
+            score -= 80 if user.pbOpposingSide.effects[PBEffects::StickyWeb]
           end
         end
       end
@@ -667,14 +810,23 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "RaiseUserCriticalHitRate2"
       if move.statusMove?
-        if user.effects[PBEffects::FocusEnergy] >= 2
+        if user.criticalHitRate > 0
           score -= 80
         else
           score += 30
         end
-      elsif user.effects[PBEffects::FocusEnergy] < 2
+      elsif user.criticalHitRate < 1
         score += 30
       end
+    #---------------------------------------------------------------------------
+    when "RaiseAlliesCriticalHitRate1Or2IfDragonType"
+      has_ally = false
+      user.allAllies.each do |b|
+        next if b.criticalHitRate > 0
+        next if !b.moves.any? { |m| next m&.damagingMove? }
+        has_ally = true
+      end
+      score = 0 if !has_ally
     #---------------------------------------------------------------------------
     when "RaiseUserAtkDef1"
       if user.statStageAtMax?(:ATTACK) &&
@@ -695,6 +847,35 @@ class Battle::AI
           elsif skill >= PBTrainerAI.highSkill
             score -= 90
           end
+        end
+      end
+    #---------------------------------------------------------------------------
+    when "RaiseUserAtkDefSpd1"
+      if user.statStageAtMax?(:ATTACK) &&
+         user.statStageAtMax?(:DEFENSE) &&
+         user.statStageAtMax?(:SPEED)
+        score -= 90
+      else
+        score -= user.stages[:ATTACK] * 10
+        score -= user.stages[:DEFENSE] * 10
+        score -= user.stages[:SPEED] * 10
+        if skill >= PBTrainerAI.mediumSkill
+          hasPhysicalAttack = false
+          user.eachMove do |m|
+            next if !m.physicalMove?(m.type)
+            hasPhysicalAttack = true
+            break
+          end
+          if hasPhysicalAttack
+            score += 20
+          elsif skill >= PBTrainerAI.highSkill
+            score -= 90
+          end
+        end
+        if skill >= PBTrainerAI.highSkill
+          aspeed = pbRoughStat(user, :SPEED, skill)
+          ospeed = pbRoughStat(target, :SPEED, skill)
+          score += 20 if aspeed < ospeed && aspeed * 2 > ospeed
         end
       end
     #---------------------------------------------------------------------------
@@ -743,7 +924,7 @@ class Battle::AI
           end
         end
         if move.function == "RaiseUserAtkSpAtk1Or2InSun"   # Growth
-          score += 20 if [:Sun, :HarshSun].include?(user.effectiveWeather)
+          score += 20 if [:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL)
         end
       end
     #---------------------------------------------------------------------------
@@ -948,6 +1129,33 @@ class Battle::AI
         end
       end
     #---------------------------------------------------------------------------
+    when "RaiseUserSpAtkSpDef1CureStatus"
+      stat_raise_failed = user.statStageAtMax?(:SPECIAL_ATTACK) && user.statStageAtMax?(:SPECIAL_DEFENSE)
+      cure_status_failed = !user.pbHasAnyStatus?
+      if stat_raise_failed && cure_status_failed
+        score -= 90
+      else
+        score += 30 if !cure_status_failed
+        if !stat_raise_failed
+          score += 40 if user.turnCount == 0
+          score -= user.stages[:SPECIAL_ATTACK] * 10
+          score -= user.stages[:SPECIAL_DEFENSE] * 10
+          if skill >= PBTrainerAI.mediumSkill
+            hasSpecicalAttack = false
+            user.eachMove do |m|
+              next if !m.specialMove?(m.type)
+              hasSpecicalAttack = true
+              break
+            end
+            if hasSpecicalAttack
+              score += 20
+            elsif skill >= PBTrainerAI.highSkill
+              score -= 90
+            end
+          end
+        end
+      end
+    #---------------------------------------------------------------------------
     when "RaiseUserSpAtkSpDefSpd1"
       if user.statStageAtMax?(:SPEED) &&
          user.statStageAtMax?(:SPECIAL_ATTACK) &&
@@ -971,6 +1179,26 @@ class Battle::AI
           end
         end
         if skill >= PBTrainerAI.highSkill
+          aspeed = pbRoughStat(user, :SPEED, skill)
+          ospeed = pbRoughStat(target, :SPEED, skill)
+          if aspeed < ospeed && aspeed * 2 > ospeed
+            score += 20
+          end
+        end
+      end
+    #---------------------------------------------------------------------------
+    when "RaiseUserStatDependingOnCommander1"
+      if user.statStageAtMax?(:ATTACK) &&
+         user.statStageAtMax?(:DEFENSE) &&
+         user.statStageAtMax?(:SPEED)
+        score -= 90
+      elsif user.effects[PBEffects::CommandedBy] < 0
+        score -= 90
+      else
+        commander = @battle.battlers[user.effects[PBEffects::CommandedBy]]
+        stat = [:ATTACK, :DEFENSE, :SPEED][commander.form]
+        score -= user.stages[stat] * 10
+        if skill >= PBTrainerAI.highSkill && stat == :SPEED
           aspeed = pbRoughStat(user, :SPEED, skill)
           ospeed = pbRoughStat(target, :SPEED, skill)
           if aspeed < ospeed && aspeed * 2 > ospeed
@@ -1066,7 +1294,7 @@ class Battle::AI
     when "StartRaiseUserAtk1WhenDamaged"
       score += 25 if user.effects[PBEffects::Rage]
     #---------------------------------------------------------------------------
-    when "LowerUserAttack1", "LowerUserAttack2"
+    when "LowerUserAttack1", "LowerUserAttack2", "AddMoneyGainedFromBattleLowerUserSpAtk1"
       score += user.stages[:ATTACK] * 10
     #---------------------------------------------------------------------------
     when "LowerUserDefense1", "LowerUserDefense2"
@@ -1112,6 +1340,8 @@ class Battle::AI
       elsif target.stages[:SPECIAL_ATTACK] < 0
         score += 30
       end
+    #---------------------------------------------------------------------------
+    when "RaiseTargetAtk2LowerTargetDef2"
     #---------------------------------------------------------------------------
     when "RaiseTargetSpDef1"
       if target.statStageAtMax?(:SPECIAL_DEFENSE)
@@ -1263,6 +1493,21 @@ class Battle::AI
       end
       score += 30 if @battle.field.effects[PBEffects::Gravity] > 0
     #---------------------------------------------------------------------------
+    when "LowerTargetDefense1FlinchTarget"
+      if move.statusMove?
+        if target.pbCanLowerStatStage?(:DEFENSE, user)
+          score += target.stages[:DEFENSE] * 20
+        end
+      elsif target.stages[:DEFENSE] > 0
+        score += 20
+      end
+      score += 30
+      if skill >= PBTrainerAI.highSkill
+        score += 30 if !target.hasActiveAbility?(:INNERFOCUS) &&
+                       target.effects[PBEffects::Substitute] == 0 &&
+                       target.affectedByAdditionalEffects?
+      end
+    #---------------------------------------------------------------------------
     when "LowerTargetDefense2", "LowerTargetDefense2BypassReflect", "LowerTargetDefense3"
       if move.statusMove?
         if target.pbCanLowerStatStage?(:DEFENSE, user)
@@ -1387,7 +1632,7 @@ class Battle::AI
         score += 20 if target.stages[:SPECIAL_DEFENSE] > 0
       end
     #---------------------------------------------------------------------------
-    when "LowerTargetSpeed1", "LowerTargetSpeed1WeakerInGrassyTerrain"
+    when "LowerTargetSpeed1", "LowerTargetSpeed1WeakerInGrassyTerrain", "LowerTargetSpeed1AlwaysHitsInRain"
       if move.statusMove?
         if target.pbCanLowerStatStage?(:SPEED, user)
           score += target.stages[:SPEED] * 10
@@ -1432,6 +1677,13 @@ class Battle::AI
       else
         score += 10 if user.turnCount == 0
         score += 30 if target.stages[:SPEED] > 0
+      end
+    #---------------------------------------------------------------------------
+    when "StartSyrupBombTarget"
+      if !target.affectedByAdditionalEffects? || target.effects[PBEffects::SyrupBomb] > 0
+        score -= 90
+      elsif user.turnCount == 0
+        score += 60
       end
     #---------------------------------------------------------------------------
     when "LowerTargetAccuracy1", "LowerTargetAccuracy2", "LowerTargetAccuracy3", "LowerTargetAccuracy2AndLowerUserEvasion1"
@@ -1744,7 +1996,7 @@ class Battle::AI
       score += numStages * 20
     #---------------------------------------------------------------------------
     when "InvertTargetStatStages", "InvertTargetRandomStat"
-      if target.effects[PBEffects::Substitute] > 0
+      if target.effects[PBEffects::Substitute] > 0 || !target.affectedByAdditionalEffects?
         score -= 90
       else
         numpos = 0
@@ -1761,7 +2013,7 @@ class Battle::AI
       end
     #---------------------------------------------------------------------------
     when "ResetTargetStatStages"
-      if target.effects[PBEffects::Substitute] > 0
+      if target.effects[PBEffects::Substitute] > 0 || !target.affectedByAdditionalEffects?
         score -= 90
       else
         avg = 0
@@ -1781,7 +2033,7 @@ class Battle::AI
     when "ResetAllBattlersStatStages"
       if skill >= PBTrainerAI.mediumSkill
         stages = 0
-        @battle.allBattlers.each do |b|
+        @battle.allBattlers(true).each do |b|
           totalStages = 0
           GameData::Stat.each_battle { |s| totalStages += b.stages[s.id] }
           if b.opposes?(user)

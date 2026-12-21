@@ -8,20 +8,8 @@ class Battle
     # Count down weather duration
     @field.weatherDuration -= 1 if @field.weatherDuration > 0
     # Weather wears off
-    if @field.weatherDuration == 0
-      case @field.weather
-      when :Sun       then pbDisplay(_INTL("The sunlight faded."))
-      when :Rain      then pbDisplay(_INTL("The rain stopped."))
-      when :Sandstorm then pbDisplay(_INTL("The sandstorm subsided."))
-      when :Hail      then pbDisplay(_INTL("The hail stopped."))
-      when :ShadowSky then pbDisplay(_INTL("The shadow sky faded."))
-      when :Thunderstorm then pbDisplay(_INTL("The thunderstorm subsided."))	
-      when :Windstorm then pbDisplay(_INTL("The windstorm subsided."))
-      when :Firestorm then pbDisplay(_INTL("The firestorm subsided."))
-      end
-      @field.weather = :None
-      # Check for form changes caused by the weather changing
-      allBattlers.each { |battler| battler.pbCheckFormOnWeatherChange }
+    if @field.weather != :None && @field.weatherDuration == 0
+      pbEndWeather
       # Start up the default weather
       pbStartWeather(nil, @field.defaultWeather) if @field.defaultWeather != :None
       return if @field.weather == :None
@@ -34,6 +22,7 @@ class Battle
 #    when :Rain        then pbDisplay(_INTL("Rain continues to fall."))
     when :Sandstorm   then pbDisplay(_INTL("The sandstorm is raging."))
     when :Hail        then pbDisplay(_INTL("The hail is crashing down."))
+    when :Snowstorm   then pbDisplay(_INTL("The snow is blowing about!"))
 #    when :HarshSun    then pbDisplay(_INTL("The sunlight is extremely harsh."))
 #    when :HeavyRain   then pbDisplay(_INTL("It is raining heavily."))
 #    when :StrongWinds then pbDisplay(_INTL("The wind is strong."))
@@ -151,9 +140,10 @@ class Battle
     return if !position || position.effects[PBEffects::FutureSightCounter] == 0
     position.effects[PBEffects::FutureSightCounter] -= 1
     return if position.effects[PBEffects::FutureSightCounter] > 0
-    return if !@battlers[position_index] || @battlers[position_index].fainted?   # No target
+    return if !@battlers[position_index] || @battlers[position_index].fainted? ||
+              @battlers[position_index].effects[PBEffects::Commanding] >= 0   # No target
     moveUser = nil
-    allBattlers.each do |battler|
+    allBattlers(true).each do |battler|
       next if battler.opposes?(position.effects[PBEffects::FutureSightUserIndex])
       next if battler.pokemonIndex != position.effects[PBEffects::FutureSightUserPartyIndex]
       moveUser = battler
@@ -210,7 +200,9 @@ class Battle
     battler.lastRoundMoved = @turnCount
     userLastMoveFailed = battler.lastMoveFailed
     battler.effects[PBEffects::DelayedAttackInUseNow] = true
+    clearStagesChangeRecords
     battler.pbUseMove(battler.effects[PBEffects::DelayedAttackChoices], true)
+    checkStatChangeResponses
     battler.effects[PBEffects::DelayedAttackInUseNow] = false
     battler.lastMoveFailed = userLastMoveFailed
     # Clear remaining effects
@@ -306,7 +298,7 @@ class Battle
     # Beacon
     priority.each do |battler|
       next if battler.effects[PBEffects::BeaconTurnCount] <= 0
-      battler.allAllies.each do |ally|
+      battler.allAllies(true).each do |ally|
         next if !ally.canHeal?
         ally.pbRecoverHP(ally.totalhp / 4)
         pbDisplay(_INTL("{1} basked in the glow of the beacon from {2}!", ally.pbThis, battler.pbThis(true)))
@@ -387,6 +379,15 @@ class Battle
       battler.pbTakeEffectDamage(battler.totalhp / 4) { |hp_lost|
         pbDisplay(_INTL("{1} is afflicted by the curse!", battler.pbThis))
       }
+    end
+    # Salt Cure
+    priority.each do |battler|
+      next if !battler.effects[PBEffects::SaltCure] || !battler.takesIndirectDamage?
+      pbCommonAnimation("SaltCure", battler)
+      fraction = (battler.pbHasType?(:STEEL) || battler.pbHasType?(:WATER)) ? 4 : 8
+      battler.pbTakeEffectDamage(battler.totalhp / fraction) do |hp_lost|
+        pbDisplay(_INTL("{1} is hurt by Salt Cure!", battler.pbThis))
+      end
     end
     # Scorching Coat
     priority.each do |b|
@@ -470,9 +471,21 @@ class Battle
   end
 
   def pbEOREndBattlerEffects(priority)
+    # Cud Chew
+    pbEORCountDownBattlerEffect(priority, PBEffects::CudChewCounter) do |battler|
+      if battler.effects[PBEffects::CudChewBerry] &&
+         GameData::Item.get(battler.effects[PBEffects::CudChewBerry]).is_berry?
+        item = battler.effects[PBEffects::CudChewBerry]
+        item_name = GameData::Item.get(battler.effects[PBEffects::CudChewBerry]).name
+        battler.setBelched
+        battler.pbHeldItemTriggerCheck(item)
+        battler.pbSymbiosis
+      end
+      battler.effects[PBEffects::CudChewBerry] = nil
+    end
     # Taunt
     pbEORCountDownBattlerEffect(priority, PBEffects::Taunt) { |battler|
-      pbDisplay(_INTL("{1}'s taunt wore off!", battler.pbThis))
+      pbDisplay(_INTL("{1} shook off the taunt!", battler.pbThis))
     }
     # Encore
     priority.each do |battler|
@@ -482,7 +495,7 @@ class Battle
         battler.effects[PBEffects::Encore] -= 1
         if battler.effects[PBEffects::Encore] == 0 || battler.moves[idxEncoreMove].pp == 0
           battler.effects[PBEffects::Encore] = 0
-          pbDisplay(_INTL("{1}'s encore ended!", battler.pbThis))
+          pbDisplay(_INTL("{1} ended its encore!", battler.pbThis))
         end
       else
         PBDebug.log("[End of effect] #{battler.pbThis}'s encore ended (encored move no longer known)")
@@ -493,7 +506,7 @@ class Battle
     # Disable/Cursed Body
     pbEORCountDownBattlerEffect(priority, PBEffects::Disable) { |battler|
       battler.effects[PBEffects::DisableMove] = nil
-      pbDisplay(_INTL("{1} is no longer disabled!", battler.pbThis))
+      pbDisplay(_INTL("{1} move is no longer disabled!", battler.pbOfThis))
     }
     # Magnet Rise
     pbEORCountDownBattlerEffect(priority, PBEffects::MagnetRise) { |battler|
@@ -523,12 +536,13 @@ class Battle
     }
     # Heal Block
     pbEORCountDownBattlerEffect(priority, PBEffects::HealBlock) { |battler|
-      pbDisplay(_INTL("{1}'s Heal Block wore off!", battler.pbThis))
+      pbDisplay(_INTL("{1} is no longer prevented from healing!", battler.pbThis))
     }
     # Embargo
     pbEORCountDownBattlerEffect(priority, PBEffects::Embargo) { |battler|
       pbDisplay(_INTL("{1} can use items again!", battler.pbThis))
-      battler.pbItemTerrainStatBoostCheck
+      battler.pbItemOnWeatherChange(@field.weather)
+      battler.pbItemOnTerrainChange(@field.terrain)
     }
     # Yawn
     pbEORCountDownBattlerEffect(priority, PBEffects::Yawn) { |battler|
@@ -690,7 +704,10 @@ class Battle
     return if @field.effects[effect] > 0
     pbDisplay(msg)
     if effect == PBEffects::MagicRoom
-      pbPriority(true).each { |battler| battler.pbItemTerrainStatBoostCheck }
+      pbPriority(true, true).each do |battler|
+        battler.pbItemOnWeatherChange(@field.weather)
+        battler.pbItemOnTerrainChange(@field.terrain)
+      end
     end
     @scene.invertBG if effect == PBEffects::InverseRoom
   end
@@ -751,32 +768,9 @@ class Battle
     @field.terrainDuration -= 1 if @field.terrainDuration > 0
     # Terrain wears off
     if @field.terrain != :None && @field.terrainDuration == 0
-      case @field.terrain
-      when :Electric
-        pbDisplay(_INTL("The electric current disappeared from the battlefield!"))
-      when :Grassy
-        pbDisplay(_INTL("The grass disappeared from the battlefield!"))
-      when :Misty
-        pbDisplay(_INTL("The mist disappeared from the battlefield!"))
-      when :Psychic
-        pbDisplay(_INTL("The weirdness disappeared from the battlefield!"))
-      when :Lava
-        pbDisplay(_INTL("The lava disappeared from the battlefield!"))
-      when :Crystal
-        pbDisplay(_INTL("The crystals disappeared from the battlefield!"))
-      when :Icy
-        pbDisplay(_INTL("The ice on the ground melted!"))
-      when :Sticky
-        pbDisplay(_INTL("The gunk on the battlefield has been wiped away!"))
-      end
-      @field.terrain = :None
-      allBattlers.each { |battler| battler.pbAbilityOnTerrainChange }
+      pbEndTerrain
       # Start up the default terrain
-      if @field.defaultTerrain != :None
-        pbStartTerrain(nil, @field.defaultTerrain, false)
-        allBattlers.each { |battler| battler.pbAbilityOnTerrainChange }
-        allBattlers.each { |battler| battler.pbItemTerrainStatBoostCheck }
-      end
+      pbStartTerrain(nil, @field.defaultTerrain, false) if @field.defaultTerrain != :None
       return if @field.terrain == :None
     end
     # Terrain continues
@@ -794,7 +788,7 @@ class Battle
     end
     # Lava terrain passive damage
     if @field.terrain == :Lava
-      priority = pbPriority
+      priority = pbPriority(true, true)
       priority.each do |b|
         next if !b.affectedByTerrain?
         next if b.fainted?
@@ -919,8 +913,9 @@ class Battle
     PBDebug.log("[End of round]")
     @endOfRound = true
     @scene.pbBeginEndOfRoundPhase
-    pbCalculatePriority           # recalculate speeds
-    priority = pbPriority(true)   # in order of fastest -> slowest speeds only
+    clearStagesChangeRecords
+    pbCalculatePriority                 # recalculate speeds
+    priority = pbPriority(true, true)   # in order of fastest -> slowest speeds only
     # Weather
     pbEOREndWeather(priority)
     # Future Sight/Doom Desire/Light Missiles
@@ -998,7 +993,17 @@ class Battle
       pbCommonAnimation("Octolock", battler)
       battler.pbLowerStatStage(:DEFENSE, 1, nil) if battler.pbCanLowerStatStage?(:DEFENSE)
       battler.pbLowerStatStage(:SPECIAL_DEFENSE, 1, nil) if battler.pbCanLowerStatStage?(:SPECIAL_DEFENSE)
+      battler.pbItemStatRestoreCheck
       battler.pbItemOnStatDropped
+    end
+    # Syrup Bomb
+    priority.each do |battler|
+      next if battler.fainted? || battler.effects[PBEffects::SyrupBomb] <= 0
+      pbCommonAnimation("SyrupBomb", battler)
+      battler.pbLowerStatStage(:SPEED, 1, nil) if battler.pbCanLowerStatStage?(:SPEED)
+      battler.pbItemStatRestoreCheck
+      battler.pbItemOnStatDropped
+      battler.effects[PBEffects::SyrupBomb] -= 1
     end
     # Lower stats raised by Z-items
     priority.each do |battler|
@@ -1017,6 +1022,7 @@ class Battle
       next if !battler.pbCanLowerStatStage?(stat_to_lower)
       pbDisplay(_INTL("The effect of {1}'s {2} wore off.", battler.pbThis, GameData::Item.get(z_item_used_this_round).name))
       battler.pbLowerStatStage(stat_to_lower, 1, nil)
+      battler.pbItemStatRestoreCheck
       battler.pbItemOnStatDropped
     end
     # Effects that apply to a battler that wear off after a number of rounds
@@ -1075,7 +1081,7 @@ class Battle
           if @powerWithin[side][i] <= 0
             # If Pokemon is on field, uncrystallize with animation, else uncrystallize silently
             find_battler = nil
-            allSameSideBattlers(side).each do |b|
+            allSameSideBattlers(side, true).each do |b|
               find_battler = b if b.pokemonIndex == i
             end
             if find_battler
@@ -1114,8 +1120,7 @@ class Battle
         oldAbil = b.ability
         abilityList = []
         GameData::Ability.each { |a|
-          next if b.ungainableAbility?(a.id) || a.id == oldAbil
-                  [:POWEROFALCHEMY, :RECEIVER, :TRACE, :INCOMPREHENSIBLE].include?(a.id)
+          next if b.ungainableAbility?(a.id) || a.id == oldAbil || [:INCOMPREHENSIBLE].include?(a.id)
           abilityList.push(a.id)
         }
         newAbil = abilityList[pbRandom(abilityList.length)]
@@ -1136,6 +1141,7 @@ class Battle
       pbDisplay(_INTL("{1} was freed from the stare!", battler.pbThis))
       battler.pbTriggerAbilityOnGainingIt if !battler.unstoppableAbility?
     }
+    checkStatChangeResponses
     pbGainExp
     return if @decision > 0
     # Form checks
@@ -1148,11 +1154,16 @@ class Battle
     pbEORShiftDistantBattlers
     # Try to make Trace work, check for end of primordial weather
     priority.each { |battler| battler.pbContinualAbilityChecks }
+    checkStatChangeResponses
     # Reset/count down battler-specific effects (no messages)
-    allBattlers.each do |battler|
+    allBattlers(true).each do |battler|
       battler.effects[PBEffects::BanefulBunker]    = false
       battler.effects[PBEffects::BarkArmor]        = false
-      battler.effects[PBEffects::Charge]           -= 1 if battler.effects[PBEffects::Charge] > 0
+      if Settings::MECHANICS_GENERATION >= 9
+        battler.effects[PBEffects::Charge]         -= 1 if battler.effects[PBEffects::Charge] > 1
+      else
+        battler.effects[PBEffects::Charge]         -= 1 if battler.effects[PBEffects::Charge] > 0
+      end
       battler.effects[PBEffects::CometSwingEffectsActive] = false
       battler.effects[PBEffects::Counter]          = -1
       battler.effects[PBEffects::CounterTarget]    = -1
@@ -1194,6 +1205,8 @@ class Battle
       battler.effects[PBEffects::Roost]            = false
       battler.effects[PBEffects::Snatch]           = 0
       battler.effects[PBEffects::SpikyShield]      = false
+      battler.effects[PBEffects::SilkTrap]         = false
+      battler.effects[PBEffects::BurningBulwark]   = false
       battler.effects[PBEffects::Spotlight]        = 0
       battler.effects[PBEffects::ThroatChop]       -= 1 if battler.effects[PBEffects::ThroatChop] > 0
       battler.effects[PBEffects::TrackPunchUserIndex] = -1

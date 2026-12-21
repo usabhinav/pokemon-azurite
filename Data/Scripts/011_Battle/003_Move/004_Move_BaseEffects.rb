@@ -192,6 +192,7 @@ class Battle::Move::TargetStatDownMove < Battle::Move
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     return if !target.pbCanLowerStatStage?(@statDown[0], user, self)
     target.pbLowerStatStage(@statDown[0], @statDown[1], user)
@@ -216,7 +217,7 @@ class Battle::Move::TargetMultiStatDownMove < Battle::Move
       # NOTE: It's a bit of a faff to make sure the appropriate failure message
       #       is shown here, I know.
       canLower = false
-      if (target.hasActiveAbility?(:CONTRARY) && !@battle.moldBreaker) || target.hasActiveItem?(:REVERSALHERB)
+      if (target.hasActiveAbility?(:CONTRARY) && !target.beingMoldBroken?) || target.hasActiveItem?(:REVERSALHERB)
         (@statDown.length / 2).times do |i|
           next if target.statStageAtMax?(@statDown[i * 2])
           canLower = true
@@ -281,6 +282,7 @@ class Battle::Move::TargetMultiStatDownMove < Battle::Move
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     pbLowerTargetMultipleStats(user, target) if !target.damageState.substitute
   end
 end
@@ -429,6 +431,9 @@ class Battle::Move::RecoilMove < Battle::Move
     return if user.hasActiveAbility?(:ROCKHEAD)
     amt = pbRecoilDamage(user, target)
     amt = 1 if amt < 1
+    if user.pokemon.isSpecies?(:BASCULIN) && [2, 3].include?(user.pokemon.form)
+      user.pokemon.evolution_counter += amt
+    end
     user.pbReduceHP(amt, false)
     @battle.pbDisplay(_INTL("{1} is damaged by recoil!", user.pbThis))
     user.pbItemHPHealCheck
@@ -522,7 +527,8 @@ class Battle::Move::WeatherMove < Battle::Move
     when :StrongWinds
       @battle.pbDisplay(_INTL("The mysterious air current blows on regardless!"))
       return true
-    when @weatherType
+    end
+    if !@battle.pbCanStartWeather?(@weatherType)
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -530,9 +536,31 @@ class Battle::Move::WeatherMove < Battle::Move
   end
 
   def pbEffectGeneral(user)
-    if !damagingMove? || ![:HarshSun, :HeavyRain, :StrongWinds, @weatherType].include?(@battle.field.weather)
-      @battle.pbStartWeather(user, @weatherType, true, false)
+    @battle.pbStartWeather(user, @weatherType, true, false)
+  end
+end
+
+#===============================================================================
+# Terrain-inducing move.
+#===============================================================================
+class Battle::Move::TerrainMove < Battle::Move
+  attr_reader :terrainType
+
+  def initialize(battle, move)
+    super
+    @terrainType = :None
+  end
+
+  def pbMoveFailed?(user, targets)
+    if !@battle.pbCanStartTerrain?(@terrainType)
+      @battle.pbDisplay(_INTL("But it failed!"))
+      return true
     end
+    return false
+  end
+
+  def pbEffectGeneral(user)
+    @battle.pbStartTerrain(user, @terrainType)
   end
 end
 

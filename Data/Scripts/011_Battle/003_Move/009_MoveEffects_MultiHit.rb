@@ -7,6 +7,14 @@ class Battle::Move::HitTwoTimes < Battle::Move
 end
 
 #===============================================================================
+# Hits three times. (Triple Dive)
+#===============================================================================
+class Battle::Move::HitThreeTimes < Battle::Move
+  def multiHitMove?;            return true; end
+  def pbNumHits(user, targets); return 3;    end
+end
+
+#===============================================================================
 # Hits twice. May poison the target on each hit. (Twineedle)
 #===============================================================================
 class Battle::Move::HitTwoTimesPoisonTarget < Battle::Move::PoisonTarget
@@ -84,7 +92,7 @@ class Battle::Move::HitThreeTimesPowersUpWithEachHit < Battle::Move
 
   def pbOnStartUse(user, targets)
     @calcBaseDmg = 0
-    @accCheckPerHit = !user.hasActiveAbility?(:SKILLLINK)
+    @accCheckPerHit = !user.hasActiveAbility?(:SKILLLINK) && !user.hasActiveItem?(:LOADEDDICE)
   end
 
   def pbBaseDamage(baseDmg, user, target)
@@ -97,9 +105,7 @@ end
 # Hits 3 times in a row. If each hit could be a critical hit, it will definitely
 # be a critical hit. (Surging Strikes)
 #===============================================================================
-class Battle::Move::HitThreeTimesAlwaysCriticalHit < Battle::Move
-  def multiHitMove?;                   return true; end
-  def pbNumHits(user, targets);        return 3;    end
+class Battle::Move::HitThreeTimesAlwaysCriticalHit < Battle::Move::HitThreeTimes
   def pbCritialOverride(user, target); return 1;    end
 end
 
@@ -110,6 +116,7 @@ class Battle::Move::HitTwoToFiveTimes < Battle::Move
   def multiHitMove?; return true; end
 
   def pbNumHits(user, targets)
+    return 4 + @battle.pbRandom(2) if user.hasActiveItem?(:LOADEDDICE)
     hitChances = [
       2, 2, 2, 2, 2, 2, 2,
       3, 3, 3, 3, 3, 3, 3,
@@ -146,6 +153,7 @@ class Battle::Move::HitTwoToFiveTimesRaiseUserSpd1LowerUserDef1 < Battle::Move
   def multiHitMove?; return true; end
 
   def pbNumHits(user, targets)
+    return 4 + @battle.pbRandom(2) if user.hasActiveItem?(:LOADEDDICE)
     hitChances = [
       2, 2, 2, 2, 2, 2, 2,
       3, 3, 3, 3, 3, 3, 3,
@@ -189,6 +197,7 @@ class Battle::Move::HitThreeToFiveTimes < Battle::Move
   def multiHitMove?; return true; end
 
   def pbNumHits(user, targets)
+    return 4 + @battle.pbRandom(2) if user.hasActiveItem?(:LOADEDDICE)
     hitChances = [
       3, 3, 3, 3, 3, 3, 3,
       4, 4, 4,
@@ -282,7 +291,7 @@ class Battle::Move::TwoTurnAttackOneTurnInSun < Battle::Move::TwoTurnMove
   def pbIsChargingTurn?(user)
     ret = super
     if !user.effects[PBEffects::TwoTurnAttack] &&
-       [:Sun, :HarshSun].include?(user.effectiveWeather)
+       ([:Sun, :HarshSun].include?(user.effectiveWeather) || user.hasActiveAbility?(:MEGASOL))
       @powerHerb = false
       @chargingTurn = true
       @damagingTurn = true
@@ -296,7 +305,7 @@ class Battle::Move::TwoTurnAttackOneTurnInSun < Battle::Move::TwoTurnMove
   end
 
   def pbBaseDamageMultiplier(damageMult, user, target)
-    damageMult /= 2 if ![:None, :Sun, :HarshSun].include?(user.effectiveWeather)
+    damageMult /= 2 if ![:None, :Sun, :HarshSun].include?(user.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
     return damageMult
   end
 end
@@ -311,6 +320,7 @@ class Battle::Move::TwoTurnAttackParalyzeTarget < Battle::Move::TwoTurnMove
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     target.pbParalyze(user) if target.pbCanParalyze?(user, false, self)
   end
@@ -326,6 +336,7 @@ class Battle::Move::TwoTurnAttackBurnTarget < Battle::Move::TwoTurnMove
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     target.pbBurn(user) if target.pbCanBurn?(user, false, self)
   end
@@ -343,6 +354,7 @@ class Battle::Move::TwoTurnAttackFlinchTarget < Battle::Move::TwoTurnMove
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     target.pbFlinch(user)
   end
@@ -413,6 +425,29 @@ class Battle::Move::TwoTurnAttackChargeRaiseUserSpAtk1 < Battle::Move::TwoTurnMo
 end
 
 #===============================================================================
+# Two-turn attack. On the first turn, increases the user's Special Attack by 1
+# stage. On the second turn, does damage. In rain, takes 1 turn instead.
+# (Electro Shot)
+#===============================================================================
+class Battle::Move::TwoTurnAttackOneTurnInRainChargeRaiseUserSpAtk1 < Battle::Move::TwoTurnAttackChargeRaiseUserSpAtk1
+  def pbIsChargingTurn?(user)
+    ret = super
+    if !user.effects[PBEffects::TwoTurnAttack] &&
+       [:Rain, :HeavyRain, :Thunderstorm].include?(user.effectiveWeather) && !user.hasActiveAbility?(:MEGASOL)
+      @powerHerb = false
+      @chargingTurn = true
+      @damagingTurn = true
+      return false
+    end
+    return ret
+  end
+
+  def pbChargingTurnMessage(user, targets)
+    @battle.pbDisplay(_INTL("{1} absorbed electricity!", user.pbThis))
+  end
+end
+
+#===============================================================================
 # Two turn attack. Skips first turn, attacks second turn. (Dig)
 # (Handled in Battler's pbSuccessCheckPerHit): Is semi-invulnerable during use.
 #===============================================================================
@@ -457,6 +492,7 @@ class Battle::Move::TwoTurnAttackInvulnerableInSkyParalyzeTarget < Battle::Move:
   end
 
   def pbAdditionalEffect(user, target)
+    return if !target.affectedByAdditionalEffects?
     return if target.damageState.substitute
     target.pbParalyze(user) if target.pbCanParalyze?(user, false, self)
   end
@@ -510,6 +546,14 @@ class Battle::Move::TwoTurnAttackInvulnerableInSkyTargetCannotAct < Battle::Move
     return super
   end
 
+  def pbInitialEffect(user, targets, hitNum)
+    failed = true
+    targets.each do |target|
+      failed = false if !target.damageState.unaffected
+    end
+    super if !failed
+  end
+
   def pbChargingTurnMessage(user, targets)
     @battle.pbDisplay(_INTL("{1} took {2} into the sky!", user.pbThis, targets[0].pbThis(true)))
   end
@@ -538,9 +582,11 @@ class Battle::Move::TwoTurnAttackInvulnerableRemoveProtections < Battle::Move::T
 
   def pbAttackingTurnEffect(user, target)
     target.effects[PBEffects::BanefulBunker]          = false
+    target.effects[PBEffects::BurningBulwark]         = false
     target.effects[PBEffects::KingsShield]            = false
     target.effects[PBEffects::Obstruct]               = false
     target.effects[PBEffects::Protect]                = false
+    target.effects[PBEffects::SilkTrap]               = false
     target.effects[PBEffects::SpikyShield]            = false
     target.effects[PBEffects::BarkArmor]              = false
     target.effects[PBEffects::Refraction]             = false
@@ -778,5 +824,26 @@ class Battle::Move::MultiTurnAttackAndRemoveScreensAndRecoil20PercentOfDamageDea
       user.effects[PBEffects::GoldenSpin] -= 1
     end
     super # Recoil effect
+  end
+end
+
+#===============================================================================
+# Hits 10 times in a row. An accuracy check is performed for each hit.
+# (Population Bomb)
+#===============================================================================
+class Battle::Move::HitTenTimes < Battle::Move
+  def multiHitMove?; return true; end
+
+  def pbNumHits(user, targets)
+    return 4 + @battle.pbRandom(7) if user.hasActiveItem?(:LOADEDDICE)
+    return 10
+  end
+
+  def successCheckPerHit?
+    return @accCheckPerHit
+  end
+
+  def pbOnStartUse(user, targets)
+    @accCheckPerHit = !user.hasActiveAbility?(:SKILLLINK) && !user.hasActiveItem?(:LOADEDDICE)
   end
 end

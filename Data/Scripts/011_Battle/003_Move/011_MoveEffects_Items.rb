@@ -226,7 +226,7 @@ class Battle::Move::CorrodeTargetItem < Battle::Move
           @battle.pbDisplay(_INTL("{1} is unaffected!", target.pbThis))
         else
           @battle.pbDisplay(_INTL("{1} is unaffected because of its {2}!",
-                                  target.pbThis(true), target.abilityName))
+                                  target.pbThis, target.abilityName))
         end
         @battle.pbHideAbilitySplash(target)
       end

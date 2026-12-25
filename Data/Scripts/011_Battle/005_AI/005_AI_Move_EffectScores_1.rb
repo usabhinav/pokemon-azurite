@@ -246,7 +246,7 @@ class Battle::AI
     when "UserMakeSubstituteSwitchOutUser"
       substitute_failed = user.effects[PBEffects::Substitute] > 0 || user.hp <= user.totalhp / 4
       switch_failed = (!@battle.pbCanChooseNonActive?(user.index) ||
-                      user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0 ||
+                      user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] != -1 ||
                       @battle.pbTeamAbleNonActiveCount(user.index) > 1)   # Don't switch in ace
       if substitute_failed && switch_failed
         score -= 100
@@ -1192,7 +1192,7 @@ class Battle::AI
          user.statStageAtMax?(:DEFENSE) &&
          user.statStageAtMax?(:SPEED)
         score -= 90
-      elsif user.effects[PBEffects::CommandedBy] < 0
+      elsif user.effects[PBEffects::CommandedBy] == -1
         score -= 90
       else
         commander = @battle.battlers[user.effects[PBEffects::CommandedBy]]

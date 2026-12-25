@@ -1445,7 +1445,7 @@ class Battle::AI
          "SwitchOutUserStatusMoveAndRaiseReplacementRandomStat2",
          "SwitchOutUserStatusMoveAndRecoverOneThirdOfTotalHP"
       if !@battle.pbCanChooseNonActive?(user.index) ||
-         user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0 ||
+         user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] != -1 ||
          @battle.pbTeamAbleNonActiveCount(user.index) > 1   # Don't switch in ace
         score -= 100
       else
@@ -1489,7 +1489,7 @@ class Battle::AI
     #---------------------------------------------------------------------------
     when "SwitchOutUserPassOnEffects"
       if @battle.pbCanChooseNonActive?(user.index) &&
-         user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+         user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] != -1
         score -= 40 if user.effects[PBEffects::Confusion] > 0
         total = 0
         GameData::Stat.each_battle { |s| total += user.stages[s.id] }
@@ -1588,7 +1588,7 @@ class Battle::AI
       end
       # User-related scores
       if !@battle.pbCanChooseNonActive?(user.index) ||
-         user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0 ||
+         user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] != -1 ||
          @battle.pbTeamAbleNonActiveCount(user.index) > 1   # Don't switch in ace
         score -= 100
       else

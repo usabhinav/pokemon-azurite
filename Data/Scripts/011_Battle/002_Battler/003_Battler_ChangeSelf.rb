@@ -105,12 +105,12 @@ class Battle::Battler
     @battle.sideFaintCounts[idxOwnSide] += 1
     @battle.scene.pbForceBattlerInvisibility(@index, false)
     if @effects[PBEffects::Commanding] >= 0
+      @battle.battlers[@effects[PBEffects::Commanding]].effects[PBEffects::CommandedBy] = -2
       @effects[PBEffects::Commanding] = -1
-      @battle.battlers[@effects[PBEffects::Commanding]].effects[PBEffects::CommandedBy] = -1
     elsif @effects[PBEffects::CommandedBy] >= 0
       @battle.scene.pbForceBattlerInvisibility(@effects[PBEffects::CommandedBy], false)
-      @effects[PBEffects::CommandedBy] = -1
       @battle.battlers[@effects[PBEffects::CommandedBy]].effects[PBEffects::Commanding] = -1
+      @effects[PBEffects::CommandedBy] = -1
     end
     # Shed Spikes Armor
     if @effects[PBEffects::SpikesArmor] > 0

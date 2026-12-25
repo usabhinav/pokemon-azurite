@@ -572,7 +572,7 @@ class Battle::Battler
     @battle.pbDisplay(msg)
     # Destiny Knot
     if hasActiveItem?(:DESTINYKNOT) && user.pbCanAttract?(self, false)
-      user.pbAttract(self, _INTL("{1} fell in love from the {2}!", user.pbThis(true), itemName))
+      user.pbAttract(self, _INTL("{1} fell in love from the {2}!", user.pbThis, itemName))
     end
     # Attraction cures
     pbItemStatusCureCheck

@@ -2434,7 +2434,7 @@ end
 class Battle::Move::TypeDependsOnUserMorpekoFormRaiseUserSpeed1 < Battle::Move::RaiseUserSpeed1
   def pbMoveFailed?(user, targets)
     if !user.isSpecies?(:MORPEKO) && user.effects[PBEffects::TransformSpecies] != :MORPEKO
-      @battle.pbDisplay(_INTL("But {1} can't use the move!", user.pbThis))
+      @battle.pbDisplay(_INTL("But {1} can't use the move!", user.pbThis(true)))
       return true
     end
     return false

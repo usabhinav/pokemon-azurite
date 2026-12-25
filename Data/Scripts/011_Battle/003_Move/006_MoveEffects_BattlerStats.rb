@@ -3070,7 +3070,8 @@ class Battle::Move::RaiseUserStatDependingOnCommander1 < Battle::Move::StatUpMov
   end
 
   def pbOnStartUse(user, targets)
-    return if user.effects[PBEffects::CommandedBy] < 0
+    @statUp[0] = nil
+    return if user.effects[PBEffects::CommandedBy] == -1
     commander = @battle.battlers[user.effects[PBEffects::CommandedBy]]
     @statUp[0] = [:ATTACK, :DEFENSE, :SPEED][commander.form]
   end

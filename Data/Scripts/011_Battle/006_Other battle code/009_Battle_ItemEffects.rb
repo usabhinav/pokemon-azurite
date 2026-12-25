@@ -1945,7 +1945,7 @@ Battle::ItemEffects::AfterMoveUseFromTarget.add(:EJECTBUTTON,
     next if battle.pbAllFainted?(battler.idxOpposingSide)
     next if !battle.pbCanChooseNonActive?(battler.index)
     next if battler.effects[PBEffects::Commanding] >= 0 ||
-            battler.effects[PBEffects::CommandedBy] >= 0
+            battler.effects[PBEffects::CommandedBy] != -1
     battle.pbCommonAnimation("UseItem", battler)
     battle.pbDisplay(_INTL("{1} is switched out with the {2}!", battler.pbThis, battler.itemName))
     battler.pbConsumeItem(true, false)
@@ -2666,7 +2666,7 @@ Battle::ItemEffects::CertainEscapeFromBattle.add(:SMOKEBALL,
 Battle::ItemEffects::StatLossImmunity.add(:CLEARAMULET,
   proc { |item, battler, stat, battle, showMessages|
     battle.pbDisplay(_INTL("The effects of {1} {2} prevent its stats from being lowered!",
-                           battler.pbOfThis, GameData::Item.get(item).name)) if showMessages
+                           battler.pbOfThis(true), GameData::Item.get(item).name)) if showMessages
     next true
   }
 )

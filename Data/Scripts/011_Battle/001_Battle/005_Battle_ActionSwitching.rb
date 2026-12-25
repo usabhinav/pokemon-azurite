@@ -51,7 +51,7 @@ class Battle
     end
     # Check whether battler can switch out
     battler = @battlers[idxBattler]
-    if battler.effects[PBEffects::Commanding] >= 0 || battler.effects[PBEffects::CommandedBy] >= 0
+    if battler.effects[PBEffects::Commanding] >= 0 || battler.effects[PBEffects::CommandedBy] != -1
       partyScene&.pbDisplay(_INTL("{1} can't be switched out!", battler.pbThis))
       return false
     end
@@ -499,7 +499,7 @@ class Battle
       if !Effectiveness.ineffective?(eff)
         eff = eff.to_f / Effectiveness::NORMAL_EFFECTIVE
         battler.pbReduceHP(battler.totalhp * eff / 8, false)
-        pbDisplay(_INTL("Pointed stones dug into {1}!", battler.pbThis))
+        pbDisplay(_INTL("Pointed stones dug into {1}!", battler.pbThis(true)))
         battler.pbItemHPHealCheck
       end
     end

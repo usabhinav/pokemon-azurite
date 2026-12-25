@@ -147,7 +147,7 @@ class Battle
     else
       case battler.pokemon.megaMessage
       when 1   # Rayquaza
-        pbDisplay(_INTL("{1}'s fervent wish has reached {2}!", trainerName, battler.pbThis))
+        pbDisplay(_INTL("{1}'s fervent wish has reached {2}!", trainerName, battler.pbThis(true)))
       else
         pbDisplay(_INTL("{1}'s {2} is reacting to {3}'s {4}!",
                         battler.pbThis, battler.itemName, trainerName, pbGetMegaRingName(idxBattler)))
@@ -290,7 +290,7 @@ class Battle
     else
       case battler.pokemon.megaMessage
       when 1   # Rayquaza
-        pbDisplay(_INTL("{1}'s fervent wish has reached {2}!",trainerName,battler.pbThis))
+        pbDisplay(_INTL("{1}'s fervent wish has reached {2}!",trainerName,battler.pbThis(true)))
       else
         pbDisplay(_INTL("{1}'s {2} is reacting to {3}'s crystal data!",
           battler.pbThis,battler.itemName,trainerName))
@@ -341,7 +341,7 @@ class Battle
     else
       case battler.pokemon.megaMessage
       when 1   # Rayquaza
-        pbDisplay(_INTL("{1}'s fervent wish has reached {2}!", trainerName, battler.pbThis))
+        pbDisplay(_INTL("{1}'s fervent wish has reached {2}!", trainerName, battler.pbThis(true)))
       else
         pbDisplay(_INTL("{1} is Crystallizing!", battler.pbThis))
       end

@@ -27,7 +27,7 @@ end
 class Battle::Move::SleepTargetIfUserDarkrai < Battle::Move::SleepTarget
   def pbMoveFailed?(user, targets)
     if !user.isSpecies?(:DARKRAI) && user.effects[PBEffects::TransformSpecies] != :DARKRAI
-      @battle.pbDisplay(_INTL("But {1} can't use the move!", user.pbThis))
+      @battle.pbDisplay(_INTL("But {1} can't use the move!", user.pbThis(true)))
       return true
     end
     return false
@@ -1133,7 +1133,8 @@ class Battle::Move::FlinchTargetFailsIfTargetNotUsingPriorityMove < Battle::Move
   def pbMoveFailed?(user, targets)
     failed = true
     targets.each do |target|
-      failed = false if !target.movedThisRound? && @battle.choices[target.index][4] > 0
+      choice = @battle.choices[target.index]
+      failed = false if !target.movedThisRound? && choice[0] == :UseMove && choice[2].damagingMove? && choice[4] > 0
     end
     if failed
       @battle.pbDisplay(_INTL("But it failed!"))
@@ -1918,7 +1919,9 @@ class Battle::Move::SetTargetAbilityToSimple < Battle::Move
   end
 
   def pbFailsAgainstTarget?(user, target, show_message)
-    if target.unlosableAbility? || [:SIMPLE, :TRUANT].include?(target.ability)
+    if (target.unlosableAbility? &&
+       !([:COMMANDER].include?(target.ability_id) && !target.hasActiveItem?(:ABILITYSHIELD))) ||
+       [:SIMPLE, :TRUANT].include?(target.ability_id)
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
       return true
     end
@@ -2128,7 +2131,8 @@ class Battle::Move::NegateTargetAbility < Battle::Move
   def canMagicCoat?; return true; end
 
   def pbFailsAgainstTarget?(user, target, show_message)
-    if target.unstoppableAbility?
+    if target.unstoppableAbility? || target.ability == :COMMANDER ||
+       target.effects[PBEffects::GastroAcid]
       @battle.pbDisplay(_INTL("But it failed!")) if show_message
       return true
     end

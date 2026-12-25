@@ -46,7 +46,7 @@ ItemHandlers::CanUseInBattle.addIf(proc { |item| GameData::Item.get(item).is_pok
       scene.pbDisplay(_INTL("It's no good! It's impossible to aim at a Pokémon that's not in sight!")) if showMessages
       next false
     end
-    if battler.effects[PBEffects::CommandedBy] >= 0
+    if battler.effects[PBEffects::CommandedBy] != -1
       scene.pbDisplay(_INTL("It's no good! It's impossible to aim unless there is only one Pokémon!")) if showMessages
       next false
     end

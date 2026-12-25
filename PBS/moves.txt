@@ -7720,7 +7720,7 @@ Target = User
 Priority = -6
 FunctionCode = SwitchOutUserStatusMove
 Flags = Speed
-Description = The user switches place with a party Pokémon. Also warps to the last Pokémon Center visited.
+Description = The user switches places with a party Pokémon. Also warps to the last Pokémon Center visited.
 #-------------------------------
 [TRICK]
 Name = Trick

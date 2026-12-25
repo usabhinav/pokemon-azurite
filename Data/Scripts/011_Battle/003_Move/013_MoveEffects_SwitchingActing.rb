@@ -28,7 +28,8 @@ class Battle::Move::SwitchOutUserStatusMove < Battle::Move
         return true
       end
     elsif !@battle.pbCanChooseNonActive?(user.index) ||
-          user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+          user.effects[PBEffects::Commanding] >= 0 ||
+          user.effects[PBEffects::CommandedBy] != -1
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -82,7 +83,7 @@ class Battle::Move::StartSnowstormWeatherSwitchOutUser < Battle::Move
 
   def pbEndOfMoveUsageEffect(user, targets, numHits, switchedBattlers)
     return if user.wild? || !@battle.pbCanChooseNonActive?(user.index)
-    return if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+    return if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] != -1
     @battle.pbDisplay(_INTL("{1} went back to {2}!", user.pbThis,
                             @battle.pbGetOwnerName(user.index)))
     @battle.pbPursuit(user.index)
@@ -159,7 +160,7 @@ class Battle::Move::SwitchOutUserDamagingMove < Battle::Move
     end
     return if targetSwitched
     return if !@battle.pbCanChooseNonActive?(user.index)
-    return if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+    return if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] != -1
     @battle.pbDisplay(_INTL("{1} went back to {2}!", user.pbThis,
                             @battle.pbGetOwnerName(user.index)))
     @battle.pbPursuit(user.index)
@@ -203,7 +204,7 @@ class Battle::Move::LowerTargetAtkSpAtk1SwitchOutUser < Battle::Move::TargetMult
     end
     return if switcher.fainted? || numHits == 0
     return if !@battle.pbCanChooseNonActive?(switcher.index)
-    return if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+    return if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] != -1
     @battle.pbDisplay(_INTL("{1} went back to {2}!", switcher.pbThis,
                             @battle.pbGetOwnerName(switcher.index)))
     @battle.pbPursuit(switcher.index)
@@ -225,7 +226,7 @@ end
 class Battle::Move::SwitchOutUserPassOnEffects < Battle::Move
   def pbMoveFailed?(user, targets)
     if !@battle.pbCanChooseNonActive?(user.index) ||
-       user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+       user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] != -1
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -362,7 +363,8 @@ class Battle::Move::SwitchOutUserAndTargetStatusMove < Battle::Move::SwitchOutTa
         return true
       end
     elsif !@battle.pbCanChooseNonActive?(user.index) ||
-          user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+          user.effects[PBEffects::Commanding] >= 0 ||
+          user.effects[PBEffects::CommandedBy] != -1
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
@@ -1219,7 +1221,7 @@ class Battle::Move::UserMakeSubstituteSwitchOutUser < Battle::Move
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end
-    if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] >= 0
+    if user.effects[PBEffects::Commanding] >= 0 || user.effects[PBEffects::CommandedBy] != -1
       @battle.pbDisplay(_INTL("But it failed!"))
       return true
     end

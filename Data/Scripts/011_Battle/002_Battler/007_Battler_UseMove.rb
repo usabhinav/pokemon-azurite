@@ -876,13 +876,38 @@ class Battle::Battler
         next if b.damageState.unaffected
         pbEffectsOnMakingHit(move, user, b)
       end
+      # Forest Fire (only triggers once per hit, not per hit and per target)
+      if user.hasActiveAbility?(:FORESTFIRE) && !@battle.futureSight && move.calcType == :GRASS
+        targets.each do |b|
+          next if b.damageState.unaffected || b.damageState.substitute
+          # Restore previous damageState for each battler so that multi-hit moves still function normally
+          damageStates = {}
+          @battle.allBattlers(true).each do |battler|
+            damageStates[battler.index] = Marshal.load(Marshal.dump(battler.damageState))
+          end
+          @battle.pbShowAbilitySplash(user)
+          user.pbUseMoveSimple(:FORESTFIREATTACK, b.index)
+          @battle.pbHideAbilitySplash(user)
+          damageStates.each do |key, val|
+            @battle.battlers[key].damageState = val
+          end
+        end
+      end
       # Supernova (only triggers once per hit, not per hit and per target)
       if user.hasActiveAbility?(:SUPERNOVA) && !@battle.futureSight && move.calcType == :COSMIC
         targets.each do |b|
           next if b.damageState.unaffected || b.damageState.substitute
+          # Restore previous damageState for each battler so that multi-hit moves still function normally
+          damageStates = {}
+          @battle.allBattlers(true).each do |battler|
+            damageStates[battler.index] = Marshal.load(Marshal.dump(battler.damageState))
+          end
           @battle.pbShowAbilitySplash(user)
           user.pbUseMoveSimple(:SUPERNOVAATTACK)
           @battle.pbHideAbilitySplash(user)
+          damageStates.each do |key, val|
+            @battle.battlers[key].damageState = val
+          end
           break
         end
       end

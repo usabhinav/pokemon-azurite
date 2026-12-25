@@ -499,7 +499,7 @@ class Battle
       if !Effectiveness.ineffective?(eff)
         eff = eff.to_f / Effectiveness::NORMAL_EFFECTIVE
         battler.pbReduceHP(battler.totalhp * eff / 8, false)
-        pbDisplay(_INTL("Pointed stones dug into {1}!", battler.pbThis))
+        pbDisplay(_INTL("Pointed stones dug into {1}!", battler.pbThis(true)))
         battler.pbItemHPHealCheck
       end
     end

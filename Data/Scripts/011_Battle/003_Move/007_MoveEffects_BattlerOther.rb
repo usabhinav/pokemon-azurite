@@ -27,7 +27,7 @@ end
 class Battle::Move::SleepTargetIfUserDarkrai < Battle::Move::SleepTarget
   def pbMoveFailed?(user, targets)
     if !user.isSpecies?(:DARKRAI) && user.effects[PBEffects::TransformSpecies] != :DARKRAI
-      @battle.pbDisplay(_INTL("But {1} can't use the move!", user.pbThis))
+      @battle.pbDisplay(_INTL("But {1} can't use the move!", user.pbThis(true)))
       return true
     end
     return false
@@ -1133,7 +1133,8 @@ class Battle::Move::FlinchTargetFailsIfTargetNotUsingPriorityMove < Battle::Move
   def pbMoveFailed?(user, targets)
     failed = true
     targets.each do |target|
-      failed = false if !target.movedThisRound? && @battle.choices[target.index][4] > 0
+      choice = @battle.choices[target.index]
+      failed = false if !target.movedThisRound? && choice[0] == :UseMove && choice[2].damagingMove? && choice[4] > 0
     end
     if failed
       @battle.pbDisplay(_INTL("But it failed!"))

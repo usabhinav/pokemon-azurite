@@ -2666,7 +2666,7 @@ Battle::ItemEffects::CertainEscapeFromBattle.add(:SMOKEBALL,
 Battle::ItemEffects::StatLossImmunity.add(:CLEARAMULET,
   proc { |item, battler, stat, battle, showMessages|
     battle.pbDisplay(_INTL("The effects of {1} {2} prevent its stats from being lowered!",
-                           battler.pbOfThis, GameData::Item.get(item).name)) if showMessages
+                           battler.pbOfThis(true), GameData::Item.get(item).name)) if showMessages
     next true
   }
 )

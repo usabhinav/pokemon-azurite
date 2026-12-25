@@ -1062,7 +1062,7 @@ Battle::AbilityEffects::PriorityBracketChange.copy(:STALL, :IMMOVABLE)
 
 Battle::AbilityEffects::PriorityBracketChange.add(:MYCELIUMMIGHT,
   proc { |ability, battler, battle|
-    next -1 if battle.choices[battler.index][2].statusMove?
+    next -1 if battle.choices[battler.index][0] == :UseMove && battle.choices[battler.index][2].statusMove?
   }
 )
 
@@ -1206,7 +1206,7 @@ Battle::AbilityEffects::MoveImmunity.add(:TELEPATHY,
     if show_message
       battle.pbShowAbilitySplash(target)
       if Battle::Scene::USE_ABILITY_SPLASH
-        battle.pbDisplay(_INTL("{1} avoids attacks by its ally Pokémon!", target.pbThis(true)))
+        battle.pbDisplay(_INTL("{1} avoids attacks by its ally Pokémon!", target.pbThis))
       else
         battle.pbDisplay(_INTL("{1} avoids attacks by its ally Pokémon with {2}!",
            target.pbThis, target.abilityName))
@@ -3242,22 +3242,6 @@ Battle::AbilityEffects::OnDealingHit.add(:POISONTOUCH,
       end
       target.pbPoison(user, msg)
     end
-    battle.pbHideAbilitySplash(user)
-  }
-)
-
-Battle::AbilityEffects::OnDealingHit.add(:FORESTFIRE,
-  proc { |ability,user,target,move,battle|
-    next if target.fainted?
-    next if !target.affectedByAdditionalEffects?
-    next if move.calcType != :GRASS
-    battle.pbShowAbilitySplash(user)
-    if Battle::Scene::USE_ABILITY_SPLASH
-      battle.pbDisplay(_INTL("{1} added extra fire damage!",user.pbThis))
-    else
-      battle.pbDisplay(_INTL("{1}'s {2} added extra fire damage!",user.pbThis,user.abilityName))
-    end
-    user.pbUseMoveSimple(:FORESTFIREATTACK,target.index)
     battle.pbHideAbilitySplash(user)
   }
 )
